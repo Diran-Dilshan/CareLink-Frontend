@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import api from "../services/api";
 import { 
     LayoutDashboard, Users, UploadCloud, BrainCircuit, ClipboardList, 
     LogOut, Search, Plus, Check, X, Activity, FileText, AlertTriangle, 
@@ -192,8 +193,24 @@ export default function DoctorDashboard() {
     // Handle user logout
     const handleLogout = () => {
         localStorage.removeItem("token");
-        navigate("/login");
+        localStorage.removeItem("user");
+        navigate("/login", { replace: true });
     };
+
+    useEffect(() => {
+        const verifySession = async () => {
+            try {
+                const res = await api.get("/auth/profile");
+                if (!res.data?.success || res.data.user.role !== "doctor") {
+                    handleLogout();
+                }
+            } catch (err) {
+                console.error("Session verification failed:", err);
+                handleLogout();
+            }
+        };
+        verifySession();
+    }, []);
 
     // Add new patient (Register New Patient)
     const handleRegisterPatient = (e) => {
