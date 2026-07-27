@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../services/api";
-import { Mail, Lock, Eye, EyeOff, Activity, AlertCircle, ArrowRight, HeartPulse, Shield, Users } from "lucide-react";
+import { Mail, Lock, Eye, EyeOff, Activity, AlertCircle, ArrowRight, HeartPulse, Shield, Users, UserRound, Stethoscope } from "lucide-react";
 
 const features = [
     { icon: HeartPulse, label: "Real-time health monitoring" },
@@ -11,13 +11,42 @@ const features = [
 
 export default function Login() {
     const navigate = useNavigate();
+    const [isSignUp, setIsSignUp] = useState(false);
+    const [name, setName] = useState("");
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
+    const [confirmPassword, setConfirmPassword] = useState("");
+    const [role, setRole] = useState("patient");
     const [showPassword, setShowPassword] = useState(false);
+    const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [rememberMe, setRememberMe] = useState(false);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
     const [focused, setFocused] = useState("");
+
+    // Prevent authenticated users from visiting the login screen
+    useEffect(() => {
+        const token = localStorage.getItem("token");
+        const storedUser = localStorage.getItem("user");
+        if (token && storedUser) {
+            try {
+                const user = JSON.parse(storedUser);
+                if (user.role === "patient") {
+                    navigate("/dashboard/patient", { replace: true });
+                } else if (user.role === "doctor") {
+                    navigate("/dashboard/doctor", { replace: true });
+                } else if (user.role === "admin") {
+                    navigate("/dashboard/admin", { replace: true });
+                } else {
+                    navigate("/dashboard", { replace: true });
+                }
+            } catch (e) {
+                // Clear corrupted data
+                localStorage.removeItem("token");
+                localStorage.removeItem("user");
+            }
+        }
+    }, [navigate]);
 
     const handleLogin = async (e) => {
         e.preventDefault();
@@ -25,17 +54,79 @@ export default function Login() {
         setError("");
 
         try {
-            let token = "mock-token";
-            try {
-                const res = await api.post("/auth/login", { email, password });
-                token = res.data?.token || "mock-token";
-            } catch (apiErr) {
-                console.warn("API login failed, using mock token for demo:", apiErr);
+            const res = await api.post("/auth/login", { email, password, rememberMe });
+            const data = res.data;
+            if (data.success) {
+                localStorage.setItem("user", JSON.stringify(data.user));
+                localStorage.setItem("token", data.token);
+
+                // Redirect based on role with browser history replacement
+                if (data.user.role === "patient") {
+                    navigate("/dashboard/patient", { replace: true });
+                } else if (data.user.role === "doctor") {
+                    navigate("/dashboard/doctor", { replace: true });
+                } else if (data.user.role === "admin") {
+                    navigate("/dashboard/admin", { replace: true });
+                } else {
+                    navigate("/dashboard", { replace: true });
+                }
+            } else {
+                setError(data.message || "Login failed. Please try again.");
             }
-            localStorage.setItem("token", token);
-            navigate("/dashboard");
         } catch (err) {
             setError(err.response?.data?.message || "Login failed. Please try again.");
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleRegister = async (e) => {
+        e.preventDefault();
+        setLoading(true);
+        setError("");
+
+        // Frontend validations
+        if (!name.trim()) {
+            setError("Full name is required.");
+            setLoading(false);
+            return;
+        }
+        if (password.length < 6) {
+            setError("Password must be at least 6 characters.");
+            setLoading(false);
+            return;
+        }
+        if (password !== confirmPassword) {
+            setError("Passwords do not match.");
+            setLoading(false);
+            return;
+        }
+
+        try {
+            const res = await api.post("/auth/register", {
+                name,
+                email,
+                password,
+                role,
+                additionalInfo: {}
+            });
+            const data = res.data;
+            if (data.success) {
+                localStorage.setItem("user", JSON.stringify(data.user));
+                localStorage.setItem("token", data.token);
+
+                if (data.user.role === "patient") {
+                    navigate("/dashboard/patient", { replace: true });
+                } else if (data.user.role === "doctor") {
+                    navigate("/dashboard/doctor", { replace: true });
+                } else {
+                    navigate("/dashboard", { replace: true });
+                }
+            } else {
+                setError(data.message || "Registration failed. Please try again.");
+            }
+        } catch (err) {
+            setError(err.response?.data?.message || "Registration failed. Please try again.");
         } finally {
             setLoading(false);
         }
@@ -200,7 +291,7 @@ export default function Login() {
                     background: rgba(255,255,255,0.85);
                     border: 1px solid rgba(16,185,129,0.2);
                     border-radius: 28px;
-                    padding: 44px 40px;
+                    padding: 40px 36px;
                     box-shadow:
                         0 1px 0 rgba(6,95,70,0.06),
                         0 20px 60px rgba(16,185,129,0.08),
@@ -236,7 +327,7 @@ export default function Login() {
                 @media (min-width: 1024px) { .mobile-brand { display: none; } }
 
                 /* Card header */
-                .card-header { margin-bottom: 28px; }
+                .card-header { margin-bottom: 24px; }
                 .card-header h1 {
                     font-size: 26px; font-weight: 800; color: #022c22; letter-spacing: -0.5px;
                 }
@@ -262,9 +353,9 @@ export default function Login() {
                 }
 
                 /* Form */
-                .form { display: flex; flex-direction: column; gap: 18px; }
+                .form { display: flex; flex-direction: column; gap: 16px; }
 
-                .field { display: flex; flex-direction: column; gap: 7px; }
+                .field { display: flex; flex-direction: column; gap: 6px; }
                 .field-label {
                     font-size: 11px; font-weight: 600;
                     text-transform: uppercase; letter-spacing: 0.2em;
@@ -312,6 +403,66 @@ export default function Login() {
                     transition: color 0.2s, background 0.2s;
                 }
                 .toggle-btn:hover { color: #059669; background: rgba(16,185,129,0.08); }
+
+                /* Role selection wrapper */
+                .role-selector {
+                    display: flex;
+                    gap: 12px;
+                    margin-top: 4px;
+                }
+                .role-card {
+                    flex: 1;
+                    display: flex;
+                    align-items: center;
+                    gap: 12px;
+                    background: rgba(236,253,245,0.5);
+                    border: 1.5px solid rgba(16,185,129,0.15);
+                    border-radius: 14px;
+                    padding: 10px 12px;
+                    cursor: pointer;
+                    transition: all 0.25s ease;
+                    user-select: none;
+                }
+                .role-card:hover {
+                    border-color: rgba(16,185,129,0.3);
+                    background: rgba(236,253,245,0.7);
+                }
+                .role-card.selected {
+                    border-color: #10b981;
+                    background: #ffffff;
+                    box-shadow: 0 0 0 3px rgba(16,185,129,0.1);
+                }
+                .role-card-icon {
+                    width: 32px;
+                    height: 32px;
+                    border-radius: 10px;
+                    background: rgba(16,185,129,0.1);
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    color: #059669;
+                    flex-shrink: 0;
+                    transition: all 0.25s ease;
+                }
+                .role-card.selected .role-card-icon {
+                    background: #10b981;
+                    color: #ffffff;
+                }
+                .role-card-text {
+                    display: flex;
+                    flex-direction: column;
+                    text-align: left;
+                }
+                .role-card-title {
+                    font-size: 13.5px;
+                    font-weight: 700;
+                    color: #022c22;
+                }
+                .role-card-desc {
+                    font-size: 10px;
+                    color: #059669;
+                    margin-top: 1px;
+                }
 
                 /* Extras row */
                 .extras {
@@ -377,7 +528,7 @@ export default function Login() {
 
                 /* Footer */
                 .card-footer {
-                    margin-top: 24px; text-align: center;
+                    margin-top: 20px; text-align: center;
                     font-size: 14px; color: #065f46;
                 }
                 .card-footer a {
@@ -400,6 +551,64 @@ export default function Login() {
                 @keyframes pulse {
                     0%, 100% { opacity: 1; transform: scale(1); }
                     50%       { opacity: 0.5; transform: scale(0.8); }
+                }
+
+                /* ── Signup Mode Sizing Overrides (Oversize protection) ── */
+                .login-card.signup-mode {
+                    padding: 24px 32px;
+                }
+                .login-card.signup-mode .card-header {
+                    margin-bottom: 16px;
+                }
+                .login-card.signup-mode .card-header h1 {
+                    font-size: 23px;
+                }
+                .login-card.signup-mode .card-header p {
+                    font-size: 13px;
+                    margin-top: 4px;
+                }
+                .login-card.signup-mode .form {
+                    gap: 12px;
+                }
+                .login-card.signup-mode .field {
+                    gap: 4px;
+                }
+                .login-card.signup-mode .field-input {
+                    padding: 10px 12px 10px 38px;
+                    font-size: 14px;
+                    border-radius: 12px;
+                }
+                .login-card.signup-mode .field-icon {
+                    left: 12px;
+                    width: 16px;
+                    height: 16px;
+                }
+                .login-card.signup-mode .toggle-btn {
+                    right: 10px;
+                }
+                .login-card.signup-mode .role-card {
+                    padding: 8px 12px;
+                    border-radius: 12px;
+                }
+                .login-card.signup-mode .role-card-icon {
+                    width: 24px;
+                    height: 24px;
+                    border-radius: 8px;
+                }
+                .login-card.signup-mode .role-card-desc {
+                    display: none;
+                }
+                .login-card.signup-mode .role-card-title {
+                    font-size: 13px;
+                }
+                .login-card.signup-mode .submit-btn {
+                    padding: 11px;
+                    font-size: 14px;
+                    border-radius: 12px;
+                    margin-top: 2px;
+                }
+                .login-card.signup-mode .security-badge {
+                    margin-top: 14px;
                 }
             `}</style>
 
@@ -460,7 +669,7 @@ export default function Login() {
 
                 {/* ── Right login panel ── */}
                 <div className="login-right">
-                    <div className="login-card">
+                    <div className={`login-card${isSignUp ? " signup-mode" : ""}`}>
 
                         {/* Mobile-only brand */}
                         <div className="mobile-brand">
@@ -473,8 +682,8 @@ export default function Login() {
 
                         {/* Card header */}
                         <div className="card-header">
-                            <h1>Welcome back</h1>
-                            <p>Sign in to access your patient dashboard</p>
+                            <h1>{isSignUp ? "Create Account" : "Welcome back"}</h1>
+                            <p>{isSignUp ? "Sign up to join CareLink healthcare platform" : "Sign in to access your healthcare dashboard"}</p>
                         </div>
 
                         {/* Error message */}
@@ -485,7 +694,31 @@ export default function Login() {
                             </div>
                         )}
 
-                        <form onSubmit={handleLogin} className="form">
+                        <form onSubmit={isSignUp ? handleRegister : handleLogin} className="form">
+
+                            {/* Full Name (Sign Up only) */}
+                            {isSignUp && (
+                                <div className="field">
+                                    <label className="field-label" htmlFor="reg-name">Full Name</label>
+                                    <div className="field-wrap">
+                                        <UserRound
+                                            className={`field-icon${focused === "name" ? " focused" : ""}`}
+                                            size={18}
+                                        />
+                                        <input
+                                            id="reg-name"
+                                            type="text"
+                                            className="field-input"
+                                            placeholder="Your full name"
+                                            value={name}
+                                            onChange={(e) => setName(e.target.value)}
+                                            onFocus={() => setFocused("name")}
+                                            onBlur={() => setFocused("")}
+                                            required={isSignUp}
+                                        />
+                                    </div>
+                                </div>
+                            )}
 
                             {/* Email */}
                             <div className="field">
@@ -522,13 +755,13 @@ export default function Login() {
                                         id="login-password"
                                         type={showPassword ? "text" : "password"}
                                         className="field-input has-right"
-                                        placeholder="Enter your password"
+                                        placeholder="Enter password (min. 6 chars)"
                                         value={password}
                                         onChange={(e) => setPassword(e.target.value)}
                                         onFocus={() => setFocused("password")}
                                         onBlur={() => setFocused("")}
                                         required
-                                        autoComplete="current-password"
+                                        autoComplete={isSignUp ? "new-password" : "current-password"}
                                     />
                                     <button
                                         type="button"
@@ -544,18 +777,89 @@ export default function Login() {
                                 </div>
                             </div>
 
-                            {/* Extras */}
-                            <div className="extras">
-                                <label className="remember">
-                                    <input
-                                        type="checkbox"
-                                        checked={rememberMe}
-                                        onChange={(e) => setRememberMe(e.target.checked)}
-                                    />
-                                    Remember me
-                                </label>
-                                <a href="#forgot" className="forgot">Forgot password?</a>
-                            </div>
+                            {/* Confirm Password (Sign Up only) */}
+                            {isSignUp && (
+                                <div className="field">
+                                    <label className="field-label" htmlFor="confirm-password">Confirm Password</label>
+                                    <div className="field-wrap">
+                                        <Lock
+                                            className={`field-icon${focused === "confirmPassword" ? " focused" : ""}`}
+                                            size={18}
+                                        />
+                                        <input
+                                            id="confirm-password"
+                                            type={showConfirmPassword ? "text" : "password"}
+                                            className="field-input has-right"
+                                            placeholder="Confirm your password"
+                                            value={confirmPassword}
+                                            onChange={(e) => setConfirmPassword(e.target.value)}
+                                            onFocus={() => setFocused("confirmPassword")}
+                                            onBlur={() => setFocused("")}
+                                            required={isSignUp}
+                                            autoComplete="new-password"
+                                        />
+                                        <button
+                                            type="button"
+                                            className="toggle-btn"
+                                            onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                                            tabIndex={-1}
+                                            aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+                                        >
+                                            {showConfirmPassword
+                                                ? <EyeOff size={17} />
+                                                : <Eye size={17} />}
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Role Selector (Sign Up only) */}
+                            {isSignUp && (
+                                <div className="field">
+                                    <label className="field-label">User Role</label>
+                                    <div className="role-selector">
+                                        <div
+                                            className={`role-card${role === "patient" ? " selected" : ""}`}
+                                            onClick={() => setRole("patient")}
+                                        >
+                                            <div className="role-card-icon">
+                                                <Users size={16} />
+                                            </div>
+                                            <div className="role-card-text">
+                                                <div className="role-card-title">Patient</div>
+                                                <div className="role-card-desc">Seeking medical care</div>
+                                            </div>
+                                        </div>
+                                        <div
+                                            className={`role-card${role === "doctor" ? " selected" : ""}`}
+                                            onClick={() => setRole("doctor")}
+                                        >
+                                            <div className="role-card-icon">
+                                                <Stethoscope size={16} />
+                                            </div>
+                                            <div className="role-card-text">
+                                                <div className="role-card-title">Doctor</div>
+                                                <div className="role-card-desc">Providing clinical care</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Extras (Remember me / Forgot password - Login only) */}
+                            {!isSignUp && (
+                                <div className="extras">
+                                    <label className="remember">
+                                        <input
+                                            type="checkbox"
+                                            checked={rememberMe}
+                                            onChange={(e) => setRememberMe(e.target.checked)}
+                                        />
+                                        Remember me
+                                    </label>
+                                    <a href="#forgot" className="forgot">Forgot password?</a>
+                                </div>
+                            )}
 
                             {/* Submit */}
                             <button type="submit" className="submit-btn" disabled={loading}>
@@ -563,11 +867,11 @@ export default function Login() {
                                 {loading ? (
                                     <>
                                         <div className="spinner" />
-                                        <span>Signing in…</span>
+                                        <span>{isSignUp ? "Creating account…" : "Signing in…"}</span>
                                     </>
                                 ) : (
                                     <>
-                                        <span>Sign In to Patient Care</span>
+                                        <span>{isSignUp ? "Create Account" : "Sign In"}</span>
                                         <ArrowRight size={16} />
                                     </>
                                 )}
@@ -575,16 +879,27 @@ export default function Login() {
                         </form>
 
                         {/* Divider */}
-                        <div className="divider">
-                            <div className="divider-line" />
-                            <span className="divider-text">New to CareLink?</span>
-                            <div className="divider-line" />
-                        </div>
+                        {!isSignUp && (
+                            <div className="divider">
+                                <div className="divider-line" />
+                                <span className="divider-text">New to CareLink?</span>
+                                <div className="divider-line" />
+                            </div>
+                        )}
 
                         {/* Footer */}
                         <div className="card-footer">
-                            Need patient access?
-                            <a href="#signup">Create Account</a>
+                            {isSignUp ? (
+                                <>
+                                    Already have an account?
+                                    <a href="#login" onClick={(e) => { e.preventDefault(); setIsSignUp(false); setError(""); }}>Sign In</a>
+                                </>
+                            ) : (
+                                <>
+                                    Need account access?
+                                    <a href="#signup" onClick={(e) => { e.preventDefault(); setIsSignUp(true); setError(""); }}>Create Account</a>
+                                </>
+                            )}
                         </div>
 
                         {/* Security badge */}

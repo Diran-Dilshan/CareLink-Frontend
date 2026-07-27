@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import api from "../services/api";
 import {
     Activity,
     ArrowRight,
@@ -1290,8 +1291,24 @@ export default function PatientDashboard() {
 
     const handleLogout = () => {
         localStorage.removeItem("token");
-        navigate("/login");
+        localStorage.removeItem("user");
+        navigate("/login", { replace: true });
     };
+
+    useEffect(() => {
+        const verifySession = async () => {
+            try {
+                const res = await api.get("/auth/profile");
+                if (!res.data?.success || res.data.user.role !== "patient") {
+                    handleLogout();
+                }
+            } catch (err) {
+                console.error("Session verification failed:", err);
+                handleLogout();
+            }
+        };
+        verifySession();
+    }, []);
 
     const handleAiAnalyze = async () => {
         const text = aiSymptoms.trim();
