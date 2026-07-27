@@ -197,6 +197,146 @@ export default function DoctorDashboard() {
         navigate("/login", { replace: true });
     };
 
+    const [uploadFile, setUploadFile] = useState(null);
+    const [toast, setToast] = useState(null);
+    const showToast = (message, type = "info") => {
+        setToast({ message, type });
+        setTimeout(() => setToast(null), 5000);
+    };
+    const [editPatient, setEditPatient] = useState({
+        room: "",
+        diagnosis: "",
+        allergies: "",
+        warnings: "",
+        history: "",
+        wellbeingStatus: "Stable",
+        healthSummary: ""
+    });
+
+    useEffect(() => {
+        if (selectedPatient) {
+            setEditPatient({
+                room: selectedPatient.room || "",
+                diagnosis: selectedPatient.diagnosis || "",
+                allergies: selectedPatient.allergies || "",
+                warnings: selectedPatient.warnings || "",
+                history: selectedPatient.history || "",
+                wellbeingStatus: selectedPatient.wellbeingStatus || "Stable",
+                healthSummary: selectedPatient.healthSummary || ""
+            });
+        }
+    }, [selectedPatient]);
+
+    const handleUpdatePatientBio = async (e) => {
+        e.preventDefault();
+        try {
+            const res = await api.put(`/patients/${selectedPatient.id}`, {
+                room: editPatient.room,
+                diagnosis: editPatient.diagnosis,
+                allergies: editPatient.allergies,
+                warnings: editPatient.warnings,
+                medicalHistory: editPatient.history,
+                wellbeingStatus: editPatient.wellbeingStatus,
+                healthSummary: editPatient.healthSummary
+            });
+            if (res.data?.success) {
+                showToast("Patient chart updated successfully!", "success");
+                setSelectedPatient(null);
+                fetchDoctorData();
+            }
+        } catch (err) {
+            console.error("Failed to update patient bio:", err);
+            showToast("Error updating chart: " + err.message, "error");
+        }
+    };
+
+    const fetchDoctorData = async () => {
+        try {
+            const patientRes = await api.get("/patients");
+            if (patientRes.data?.success) {
+                setPatients(patientRes.data.data.map(p => ({
+                    id: p.id,
+                    userId: p.userId,
+                    name: p.User?.name || "Unknown",
+                    email: p.User?.email || "",
+                    age: p.age,
+                    gender: p.gender,
+                    room: p.room,
+                    diagnosis: p.diagnosis,
+                    allergies: p.allergies,
+                    warnings: p.warnings,
+                    history: p.medicalHistory,
+                    status: p.status,
+                    wellbeingStatus: p.wellbeingStatus,
+                    healthSummary: p.healthSummary,
+                    medicationAdherence: p.medicationAdherence,
+                    activeAlertsCount: p.activeAlertsCount,
+                    alertDetail: p.alertDetail
+                })));
+            }
+        } catch (err) {
+            console.error("Failed to fetch patients:", err);
+        }
+
+        try {
+            const nurseRes = await api.get("/patients/nurse-logs");
+            if (nurseRes.data?.success) {
+                setNurseLogs(nurseRes.data.data);
+            }
+        } catch (err) {
+            console.error("Failed to fetch nurse logs:", err);
+        }
+
+        try {
+            const triageRes = await api.get("/triage/history/all");
+            if (triageRes.data?.success) {
+                const historyAll = triageRes.data.data;
+                
+                // Map report files
+                setReports(historyAll.filter(item => item.documentUrl).map(item => {
+                    const urlParts = item.documentUrl.split('/');
+                    const filename = urlParts[urlParts.length - 1].replace(/^[a-fA-F0-9-]{36}_\d+_/g, '').replace(/^[a-fA-F0-9-]{36}_/g, '');
+                    return {
+                        id: item.id,
+                        patientId: item.patientId,
+                        patientName: item.Patient?.User?.name || "Unknown",
+                        name: filename || "Medical Document",
+                        type: "Lab Report",
+                        uploadedAt: new Date(item.createdAt).toISOString().replace('T', ' ').substring(0, 16),
+                        status: item.status === "Pending" ? "Processing" : "Completed",
+                        aiStatus: item.status === "Pending" ? "Pending Approval" : item.status,
+                        fileSize: "1.5 MB",
+                        documentUrl: item.documentUrl
+                    };
+                }));
+
+                // Map AI predictions/analyses
+                const analysisMap = {};
+                historyAll.forEach(item => {
+                    analysisMap[item.id] = {
+                        id: item.id,
+                        patientName: item.Patient?.User?.name || "Unknown",
+                        summary: item.aiRecommendation || "AI review completed.",
+                        anomalies: [
+                            { name: "Severity Score", value: item.severityScore || "Normal", standard: "0 - 10", status: item.severityScore > 6 ? "High" : "Normal", percent: (item.severityScore || 5) * 10 }
+                        ],
+                        drugWarnings: "Check active prescriptions for potential drug interactions.",
+                        suggestions: [
+                            { id: 1, type: "Priority", text: `Triage priority marked as ${item.triagePriority || "Routine"}` }
+                        ],
+                        sideEffects: "Monitor standard patient vitals during recovery.",
+                        recoveryTime: "Varies based on clinician assessment.",
+                        status: item.status === "Pending" ? "Pending Approval" : item.status,
+                        doctorNotes: ""
+                    };
+                });
+                setAiAnalysis(analysisMap);
+            }
+        } catch (err) {
+            console.error("Failed to fetch triage history:", err);
+        }
+    };
+
     useEffect(() => {
         const verifySession = async () => {
             try {
@@ -210,142 +350,145 @@ export default function DoctorDashboard() {
             }
         };
         verifySession();
-    }, []);
+        fetchDoctorData();
+    }, [activeTab]);
 
     // Add new patient (Register New Patient)
-    const handleRegisterPatient = (e) => {
+    const handleRegisterPatient = async (e) => {
         e.preventDefault();
-        const patientId = `P${100 + patients.length + 1}`;
-        const createdPatient = {
-            id: patientId,
-            ...newPatient,
-            doctor: "Dr. Alexander Ross",
-            status: "Active"
-        };
-        setPatients([...patients, createdPatient]);
-        setShowRegisterModal(false);
-        setNewPatient({
-            name: "",
-            age: "",
-            gender: "Male",
-            room: "",
-            diagnosis: "",
-            allergies: "",
-            warnings: "None",
-            history: ""
-        });
+        try {
+            const generatedEmail = `${newPatient.name.toLowerCase().replace(/\s+/g, '')}@carelink.com`;
+            const defaultPassword = "Patient2026!";
+
+            const res = await api.post("/auth/register", {
+                name: newPatient.name,
+                email: generatedEmail,
+                password: defaultPassword,
+                role: "patient",
+                additionalInfo: {
+                    age: parseInt(newPatient.age) || 42,
+                    gender: newPatient.gender,
+                    room: newPatient.room,
+                    diagnosis: newPatient.diagnosis,
+                    allergies: newPatient.allergies,
+                    warnings: newPatient.warnings,
+                    medicalHistory: newPatient.history
+                }
+            });
+
+            if (res.data?.success) {
+                setShowRegisterModal(false);
+                setNewPatient({
+                    name: "",
+                    age: "",
+                    gender: "Male",
+                    room: "",
+                    diagnosis: "",
+                    allergies: "",
+                    warnings: "None",
+                    history: ""
+                });
+                showToast(`Patient registered successfully! Email: ${generatedEmail}`, "success");
+                fetchDoctorData();
+            }
+        } catch (err) {
+            console.error("Failed to register patient:", err);
+            showToast("Error registering patient: " + (err.response?.data?.message || err.message), "error");
+        }
     };
 
     // Discharge patient
-    const handleDischargePatient = (patientId) => {
-        setPatients(patients.map(p => {
-            if (p.id === patientId) {
-                return { ...p, status: "Discharged", room: "Discharged" };
+    const handleDischargePatient = async (patientId) => {
+        try {
+            const res = await api.put(`/patients/${patientId}`, {
+                status: "Discharged",
+                room: "Discharged"
+            });
+            if (res.data?.success) {
+                fetchDoctorData();
+                if (selectedPatient && selectedPatient.id === patientId) {
+                    setSelectedPatient(prev => ({ ...prev, status: "Discharged", room: "Discharged" }));
+                }
             }
-            return p;
-        }));
-        if (selectedPatient && selectedPatient.id === patientId) {
-            setSelectedPatient(prev => ({ ...prev, status: "Discharged", room: "Discharged" }));
+        } catch (err) {
+            console.error("Failed to discharge patient:", err);
         }
     };
 
-    // Upload Report Simulation
-    const handleUploadReport = (e) => {
+    // Upload Report Simulation / Real Upload
+    const handleUploadReport = async (e) => {
         e.preventDefault();
-        const patientObj = patients.find(p => p.id === uploadForm.patientId);
-        if (!patientObj) return;
+        if (!uploadFile) {
+            showToast("Please select a file to upload.", "info");
+            return;
+        }
+        try {
+            const formData = new FormData();
+            formData.append("document", uploadFile);
+            formData.append("patientId", uploadForm.patientId);
+            formData.append("symptomsText", uploadForm.name);
 
-        const reportId = `R${400 + reports.length + 1}`;
-        const newReport = {
-            id: reportId,
-            patientId: uploadForm.patientId,
-            patientName: patientObj.name,
-            name: uploadForm.name,
-            type: uploadForm.type,
-            uploadedAt: new Date().toISOString().replace('T', ' ').substring(0, 16),
-            status: "Processing",
-            aiStatus: "Analyzing",
-            fileSize: uploadForm.fileSize
-        };
-
-        setReports([newReport, ...reports]);
-        setUploadForm({
-            patientId: "",
-            name: "",
-            type: "Lab Report",
-            fileSize: "1.5 MB"
-        });
+            const res = await api.post("/triage/assess-document", formData, {
+                headers: {
+                    "Content-Type": "multipart/form-data"
+                }
+            });
+            if (res.data?.success) {
+                setUploadFile(null);
+                setUploadForm({
+                    patientId: "",
+                    name: "",
+                    type: "Lab Report",
+                    fileSize: "1.5 MB"
+                });
+                showToast("Report uploaded and mapped successfully!", "success");
+                fetchDoctorData();
+            }
+        } catch (err) {
+            console.error("Failed to upload report:", err);
+            showToast("Error uploading report: " + (err.response?.data?.message || err.message), "error");
+        }
     };
 
     // Trigger AI Analysis manually
-    const handleTriggerAI = (reportId) => {
-        setReports(reports.map(r => {
-            if (r.id === reportId) {
-                return { ...r, status: "Completed", aiStatus: "Pending Approval" };
-            }
-            return r;
-        }));
-
-        // Generate AI analysis for patient if it doesn't exist
-        const report = reports.find(r => r.id === reportId);
-        if (report && !aiAnalysis[report.patientId]) {
-            setAiAnalysis(prev => ({
-                ...prev,
-                [report.patientId]: {
-                    patientName: report.patientName,
-                    summary: `AI clinical review completed on ${report.name}. Patient shows mild deviations from baseline parameters. Recommend careful monitoring.`,
-                    anomalies: [
-                        { name: "White Cell Count", value: "11.2 x10^9/L", standard: "4.0 - 11.0 x10^9/L", status: "High", percent: 70 }
-                    ],
-                    drugWarnings: "None detected.",
-                    suggestions: [
-                        { id: 1, type: "Monitoring", text: "Repeat vitals check in next nurse shift." }
-                    ],
-                    sideEffects: "Low risk expected.",
-                    recoveryTime: "3 - 5 days",
-                    status: "Pending Approval",
-                    doctorNotes: ""
-                }
-            }));
-        }
+    const handleTriggerAI = async (reportId) => {
+        showToast("Analyzing report in clinical queue...", "info");
     };
 
     // Verify and Approve AI Output
-    const handleApproveAI = (patientId, notes) => {
-        if (aiAnalysis[patientId]) {
-            setAiAnalysis(prev => ({
-                ...prev,
-                [patientId]: {
-                    ...prev[patientId],
-                    status: "Approved",
-                    doctorNotes: notes
-                }
-            }));
+    const handleApproveAI = async (reportId, notes) => {
+        try {
+            const res = await api.put(`/triage/history/${reportId}/approve`, { doctorNotes: notes });
+            if (res.data?.success) {
+                fetchDoctorData();
+            }
+        } catch (err) {
+            console.error("Failed to approve AI:", err);
         }
     };
 
     // Override AI Suggestion
-    const handleOverrideAI = (patientId, notes) => {
-        if (aiAnalysis[patientId]) {
-            setAiAnalysis(prev => ({
-                ...prev,
-                [patientId]: {
-                    ...prev[patientId],
-                    status: "Overridden",
-                    doctorNotes: notes
-                }
-            }));
+    const handleOverrideAI = async (reportId, notes) => {
+        try {
+            const res = await api.put(`/triage/history/${reportId}/override`, { doctorNotes: notes });
+            if (res.data?.success) {
+                fetchDoctorData();
+            }
+        } catch (err) {
+            console.error("Failed to override AI:", err);
         }
     };
 
     // Acknowledge Nurse Escalation Alert
-    const handleAcknowledgeEscalation = (logId) => {
-        setNurseLogs(nurseLogs.map(log => {
-            if (log.id === logId) {
-                return { ...log, escalated: false, escalationStatus: "Acknowledged" };
+    const handleAcknowledgeEscalation = async (logId) => {
+        try {
+            const res = await api.put(`/patients/nurse-logs/${logId}/acknowledge`);
+            if (res.data?.success) {
+                fetchDoctorData();
             }
-            return log;
-        }));
+        } catch (err) {
+            console.error("Failed to acknowledge nurse log:", err);
+        }
     };
 
     // Filter patients by search query
@@ -743,75 +886,146 @@ export default function DoctorDashboard() {
                                     </div>
                                 ))}
                             </div>
-
-                            {/* Patient Profile Detailed Panel Modal */}
-                            {selectedPatient && (
-                                <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex justify-center items-center p-4 z-50 animate-card-entrance">
-                                    <div className="bg-slate-900 border border-white/10 rounded-[28px] max-w-2xl w-full p-8 max-sm:p-6 shadow-2xl relative">
-                                        <button 
-                                            onClick={() => setSelectedPatient(null)}
-                                            className="absolute top-6 right-6 text-slate-500 hover:text-white transition"
-                                        >
-                                            <X className="w-6 h-6" />
-                                        </button>
-
-                                        <div className="flex items-center gap-4.5 mb-6">
-                                            <div className="w-12 h-12 rounded-xl bg-teal-500/10 border border-teal-500/20 flex justify-center items-center text-teal-400 font-extrabold text-lg uppercase font-mono">
-                                                {selectedPatient.name.split(" ").map(n => n[0]).join("")}
-                                            </div>
-                                            <div>
-                                                <h3 className="text-xl font-bold text-white">{selectedPatient.name}</h3>
-                                                <p className="text-xs text-slate-400 mt-0.5">Patient ID: <span className="font-mono font-bold text-slate-300">{selectedPatient.id}</span> | Attending Status: <span className="text-teal-400 font-bold">{selectedPatient.status}</span></p>
-                                            </div>
-                                        </div>
-
-                                        <div className="grid grid-cols-2 gap-6 max-sm:grid-cols-1 border-t border-white/10 py-6">
-                                            <div>
-                                                <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Clinical Demographics</p>
-                                                <p className="text-sm text-slate-300 mt-2.5 font-medium">Age: <span className="text-white">{selectedPatient.age} Yrs</span></p>
-                                                <p className="text-sm text-slate-300 mt-1.5 font-medium">Gender: <span className="text-white">{selectedPatient.gender}</span></p>
-                                                <p className="text-sm text-slate-300 mt-1.5 font-medium">Ward allocation: <span className="text-white font-mono">{selectedPatient.room}</span></p>
-                                            </div>
-                                            <div>
-                                                <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Allergies & Warnings</p>
-                                                <p className="text-sm text-slate-300 mt-2.5 font-medium">Allergic agents: <span className="text-red-400 font-bold">{selectedPatient.allergies}</span></p>
-                                                <p className="text-sm text-slate-300 mt-1.5 font-medium">Telemetry Warning: <span className="text-amber-400 font-bold">{selectedPatient.warnings}</span></p>
-                                            </div>
-                                        </div>
-
-                                        <div className="border-t border-white/10 pt-6 flex flex-col gap-4">
-                                            <div>
-                                                <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Assigned Attending Clinician</p>
-                                                <p className="text-sm text-slate-300 mt-2 font-medium">{selectedPatient.doctor}</p>
-                                            </div>
-                                            <div>
-                                                <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Medical Case History</p>
-                                                <p className="text-sm text-slate-300 leading-relaxed mt-2 bg-slate-950/50 border border-white/5 p-4 rounded-xl italic">
-                                                    "{selectedPatient.history}"
-                                                </p>
-                                            </div>
-                                        </div>
-
-                                        <div className="flex justify-between items-center gap-4 mt-8 pt-4 border-t border-white/10">
-                                            {selectedPatient.status === "Active" && (
-                                                <button 
-                                                    onClick={() => handleDischargePatient(selectedPatient.id)}
-                                                    className="bg-red-500/10 hover:bg-red-500 hover:text-white border border-red-500/20 text-red-400 font-bold text-xs py-2.5 px-5 rounded-xl transition flex items-center gap-1.5"
-                                                >
-                                                    <UserMinus className="w-4 h-4" />
-                                                    <span>Discharge Patient</span>
-                                                </button>
-                                            )}
-                                            <button 
-                                                onClick={() => setSelectedPatient(null)}
-                                                className="ml-auto bg-slate-950 hover:bg-slate-900 text-slate-300 font-bold text-xs py-2.5 px-6 rounded-xl border border-white/10 transition"
-                                            >
-                                                Close Chart
-                                            </button>
-                                        </div>
-                                    </div>
-                                </div>
-                            )}
+                             {/* Patient Profile Detailed Panel Modal */}
+                             {selectedPatient && (
+                                 <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex justify-center items-center p-4 z-50 animate-card-entrance">
+                                     <div className="bg-slate-900 border border-white/10 rounded-[28px] max-w-2xl w-full p-8 max-sm:p-6 shadow-2xl relative overflow-y-auto max-h-[90vh]">
+                                         <button 
+                                             onClick={() => setSelectedPatient(null)}
+                                             className="absolute top-6 right-6 text-slate-500 hover:text-white transition"
+                                             type="button"
+                                         >
+                                             <X className="w-6 h-6" />
+                                         </button>
+ 
+                                         <div className="flex items-center gap-4.5 mb-6">
+                                             <div className="w-12 h-12 rounded-xl bg-teal-500/10 border border-teal-500/20 flex justify-center items-center text-teal-400 font-extrabold text-lg uppercase font-mono">
+                                                 {selectedPatient.name.split(" ").map(n => n[0]).join("")}
+                                             </div>
+                                             <div>
+                                                 <h3 className="text-xl font-bold text-white">{selectedPatient.name}</h3>
+                                                 <p className="text-xs text-slate-400 mt-0.5">Patient ID: <span className="font-mono font-bold text-slate-300">{selectedPatient.id}</span> | Attending Status: <span className="text-teal-400 font-bold">{selectedPatient.status}</span></p>
+                                             </div>
+                                         </div>
+ 
+                                         <form onSubmit={handleUpdatePatientBio} className="flex flex-col gap-5 border-t border-white/10 pt-5">
+                                             <div className="grid grid-cols-2 gap-4 max-sm:grid-cols-1">
+                                                 <div className="flex flex-col gap-1.5">
+                                                     <label className="text-xs font-semibold text-slate-400">Demographics</label>
+                                                     <div className="text-sm text-slate-200 bg-slate-950/40 p-3 rounded-xl border border-white/5 font-medium">
+                                                         {selectedPatient.age} Yrs / {selectedPatient.gender}
+                                                     </div>
+                                                 </div>
+                                                 <div className="flex flex-col gap-1.5">
+                                                     <label className="text-xs font-semibold text-slate-400">Wellbeing Status</label>
+                                                     <select
+                                                         value={editPatient.wellbeingStatus}
+                                                         onChange={(e) => setEditPatient({ ...editPatient, wellbeingStatus: e.target.value })}
+                                                         className="p-3 bg-slate-950 border border-white/10 rounded-xl text-slate-300 text-sm outline-none focus:border-teal-500"
+                                                     >
+                                                         <option value="Stable">Stable</option>
+                                                         <option value="Critical">Critical</option>
+                                                         <option value="Observation">Observation</option>
+                                                         <option value="Stable Recovery">Stable Recovery</option>
+                                                     </select>
+                                                 </div>
+                                             </div>
+ 
+                                             <div className="grid grid-cols-2 gap-4 max-sm:grid-cols-1">
+                                                 <div className="flex flex-col gap-1.5">
+                                                     <label className="text-xs font-semibold text-slate-400">Ward Space / Bed Allocation</label>
+                                                     <input 
+                                                         type="text" 
+                                                         required
+                                                         value={editPatient.room}
+                                                         onChange={(e) => setEditPatient({ ...editPatient, room: e.target.value })}
+                                                         className="p-3 bg-slate-950 border border-white/10 rounded-xl text-white text-sm outline-none focus:border-teal-500"
+                                                     />
+                                                 </div>
+                                                 <div className="flex flex-col gap-1.5">
+                                                     <label className="text-xs font-semibold text-slate-400">Clinical Diagnosis</label>
+                                                     <input 
+                                                         type="text" 
+                                                         required
+                                                         value={editPatient.diagnosis}
+                                                         onChange={(e) => setEditPatient({ ...editPatient, diagnosis: e.target.value })}
+                                                         className="p-3 bg-slate-950 border border-white/10 rounded-xl text-white text-sm outline-none focus:border-teal-500"
+                                                     />
+                                                 </div>
+                                             </div>
+ 
+                                             <div className="grid grid-cols-2 gap-4 max-sm:grid-cols-1">
+                                                 <div className="flex flex-col gap-1.5">
+                                                     <label className="text-xs font-semibold text-slate-400">Drug Allergies</label>
+                                                     <input 
+                                                         type="text" 
+                                                         value={editPatient.allergies}
+                                                         onChange={(e) => setEditPatient({ ...editPatient, allergies: e.target.value })}
+                                                         className="p-3 bg-slate-950 border border-white/10 rounded-xl text-white text-sm outline-none focus:border-teal-500"
+                                                     />
+                                                 </div>
+                                                 <div className="flex flex-col gap-1.5">
+                                                     <label className="text-xs font-semibold text-slate-400">Clinical Warnings</label>
+                                                     <input 
+                                                         type="text" 
+                                                         value={editPatient.warnings}
+                                                         onChange={(e) => setEditPatient({ ...editPatient, warnings: e.target.value })}
+                                                         className="p-3 bg-slate-950 border border-white/10 rounded-xl text-white text-sm outline-none focus:border-teal-500"
+                                                     />
+                                                 </div>
+                                             </div>
+ 
+                                             <div className="flex flex-col gap-1.5">
+                                                 <label className="text-xs font-semibold text-slate-400">Care Plan / Health Summary (displays on Patient Dashboard)</label>
+                                                 <textarea 
+                                                     rows="2"
+                                                     value={editPatient.healthSummary}
+                                                     onChange={(e) => setEditPatient({ ...editPatient, healthSummary: e.target.value })}
+                                                     className="p-3 bg-slate-950 border border-white/10 rounded-xl text-white text-sm outline-none focus:border-teal-500 resize-none font-sans"
+                                                 />
+                                             </div>
+ 
+                                             <div className="flex flex-col gap-1.5">
+                                                 <label className="text-xs font-semibold text-slate-400">Medical History Case Notes</label>
+                                                 <textarea 
+                                                     rows="3"
+                                                     value={editPatient.history}
+                                                     onChange={(e) => setEditPatient({ ...editPatient, history: e.target.value })}
+                                                     className="p-3 bg-slate-950 border border-white/10 rounded-xl text-white text-sm outline-none focus:border-teal-500 resize-none font-sans"
+                                                 />
+                                             </div>
+ 
+                                             <div className="flex justify-between items-center gap-4 mt-4 pt-4 border-t border-white/10">
+                                                 {selectedPatient.status === "Active" && (
+                                                     <button 
+                                                         type="button"
+                                                         onClick={() => handleDischargePatient(selectedPatient.id)}
+                                                         className="bg-red-500/10 hover:bg-red-500 hover:text-white border border-red-500/20 text-red-400 font-bold text-xs py-3 px-5 rounded-xl transition flex items-center gap-1.5"
+                                                     >
+                                                         <UserMinus className="w-4 h-4" />
+                                                         <span>Discharge</span>
+                                                     </button>
+                                                 )}
+                                                 <div className="flex gap-3 ml-auto">
+                                                     <button 
+                                                         type="button"
+                                                         onClick={() => setSelectedPatient(null)}
+                                                         className="bg-slate-950 hover:bg-slate-900 text-slate-300 font-bold text-xs py-3 px-6 rounded-xl border border-white/10 transition"
+                                                     >
+                                                         Close
+                                                     </button>
+                                                     <button 
+                                                         type="submit"
+                                                         className="bg-gradient-to-r from-teal-500 to-indigo-500 hover:from-teal-400 hover:to-indigo-400 text-white font-bold text-xs py-3 px-6 rounded-xl shadow-lg transition-all"
+                                                     >
+                                                         Save Chart
+                                                     </button>
+                                                 </div>
+                                             </div>
+                                         </form>
+                                     </div>
+                                 </div>
+                             )}
 
                             {/* Modal: Register Patient */}
                             {showRegisterModal && (
@@ -1007,10 +1221,20 @@ export default function DoctorDashboard() {
                                         </select>
                                     </div>
 
-                                    <div className="mt-4 border-2 border-dashed border-white/10 rounded-xl p-6 flex flex-col items-center justify-center bg-slate-950/40 text-center hover:border-teal-500/40 transition">
+                                    <div className="mt-4 border-2 border-dashed border-white/10 rounded-xl p-6 flex flex-col items-center justify-center bg-slate-950/40 text-center hover:border-teal-500/40 transition relative">
                                         <FileText className="w-8 h-8 text-slate-600 mb-2" />
-                                        <p className="text-xs font-bold text-slate-300">Drag & drop files here</p>
+                                        <label htmlFor="doctor-file-upload" className="text-xs font-bold text-slate-300 cursor-pointer hover:text-teal-400">
+                                            {uploadFile ? `📎 Selected: ${uploadFile.name}` : "Select medical report file"}
+                                        </label>
                                         <p className="text-[10px] text-slate-500 mt-1">PDF, DICOM or JPEG up to 10MB</p>
+                                        <input 
+                                            id="doctor-file-upload"
+                                            type="file"
+                                            required
+                                            accept="image/*,application/pdf"
+                                            style={{ display: "none" }}
+                                            onChange={(e) => setUploadFile(e.target.files[0])}
+                                        />
                                     </div>
 
                                     <button 
@@ -1371,6 +1595,41 @@ export default function DoctorDashboard() {
                 </main>
             </div>
             
+            {/* Floating Toast Notification */}
+            {toast && (
+                <div style={{
+                    position: "fixed",
+                    bottom: "24px",
+                    right: "24px",
+                    background: toast.type === "error" ? "#fecaca" : toast.type === "success" ? "#d1fae5" : "#e0f2fe",
+                    color: toast.type === "error" ? "#991b1b" : toast.type === "success" ? "#065f46" : "#0369a1",
+                    border: `1px solid ${toast.type === "error" ? "#fca5a5" : toast.type === "success" ? "#a7f3d0" : "#7dd3fc"}`,
+                    padding: "16px 24px",
+                    borderRadius: "16px",
+                    boxShadow: "0 10px 30px rgba(0, 0, 0, 0.15)",
+                    zIndex: 9999,
+                    fontWeight: "600",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "12px"
+                }}>
+                    <span>{toast.message}</span>
+                    <button 
+                        onClick={() => setToast(null)} 
+                        style={{ 
+                            background: "none", 
+                            border: "none", 
+                            color: "inherit", 
+                            cursor: "pointer", 
+                            fontWeight: "800",
+                            fontSize: "14px",
+                            marginLeft: "8px" 
+                        }}
+                    >
+                        ✕
+                    </button>
+                </div>
+            )}
         </div>
     );
 }
