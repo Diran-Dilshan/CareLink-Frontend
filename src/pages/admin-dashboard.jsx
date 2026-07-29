@@ -33,6 +33,37 @@ export default function AdminDashboard() {
     const [refreshing, setRefreshing] = useState(false);
     const [error, setError] = useState("");
 
+    const [users, setUsers] = useState([]);
+    const [doctors, setDoctors] = useState([]);
+    const [selectedDoctor, setSelectedDoctor] = useState(null);
+    const [editDoctorForm, setEditDoctorForm] = useState({
+        specialization: "",
+        licenseNumber: "",
+        phone: "",
+        availability: "Available"
+    });
+
+    // Custom alert/confirm states
+    const [toast, setToast] = useState(null);
+    const [confirmModal, setConfirmModal] = useState(null);
+
+    const showToast = (message, type = "info") => {
+        setToast({ message, type });
+        setTimeout(() => setToast(null), 5000);
+    };
+
+    // Load edit doctor details on selection
+    useEffect(() => {
+        if (selectedDoctor) {
+            setEditDoctorForm({
+                specialization: selectedDoctor.specialization || "",
+                licenseNumber: selectedDoctor.licenseNumber || "",
+                phone: selectedDoctor.phone || "",
+                availability: selectedDoctor.availability || "Available"
+            });
+        }
+    }, [selectedDoctor]);
+
     const fetchAdminData = async () => {
         try {
             setError("");
@@ -46,6 +77,18 @@ export default function AdminDashboard() {
             const admissionsRes = await api.get("/admin/admissions");
             if (admissionsRes.data?.success) {
                 setAdmissions(admissionsRes.data.data);
+            }
+
+            // Fetch users registry
+            const usersRes = await api.get("/admin/users");
+            if (usersRes.data?.success) {
+                setUsers(usersRes.data.data);
+            }
+
+            // Fetch doctors registry
+            const doctorsRes = await api.get("/admin/doctors");
+            if (doctorsRes.data?.success) {
+                setDoctors(doctorsRes.data.data);
             }
 
             // Fetch health status
@@ -93,6 +136,59 @@ export default function AdminDashboard() {
             localStorage.removeItem("token");
             localStorage.removeItem("user");
             navigate("/login", { replace: true });
+        }
+    };
+
+    const handleDeleteUser = (userId) => {
+        setConfirmModal({
+            title: "Delete User Profile",
+            message: "Are you sure you want to delete this user? This will also remove any linked Patient/Doctor profile records.",
+            onConfirm: async () => {
+                try {
+                    const res = await api.delete(`/admin/users/${userId}`);
+                    if (res.data?.success) {
+                        showToast("User deleted successfully.", "success");
+                        fetchAdminData();
+                    }
+                } catch (err) {
+                    console.error("Failed to delete user:", err);
+                    showToast("Error deleting user: " + err.message, "error");
+                }
+            }
+        });
+    };
+
+    const handleDeleteDoctor = (doctorId) => {
+        setConfirmModal({
+            title: "Delete Doctor Profile",
+            message: "Are you sure you want to delete this doctor profile?",
+            onConfirm: async () => {
+                try {
+                    const res = await api.delete(`/admin/doctors/${doctorId}`);
+                    if (res.data?.success) {
+                        showToast("Doctor deleted successfully.", "success");
+                        fetchAdminData();
+                    }
+                } catch (err) {
+                    console.error("Failed to delete doctor:", err);
+                    showToast("Error deleting doctor: " + err.message, "error");
+                }
+            }
+        });
+    };
+
+    const handleUpdateDoctor = async (e) => {
+        e.preventDefault();
+        try {
+            const res = await api.put(`/admin/doctors/${selectedDoctor.id}`, editDoctorForm);
+            if (res.data?.success) {
+                showToast("Doctor profile updated successfully.", "success");
+                setSelectedDoctor(null);
+                fetchAdminData();
+            }
+        } catch (err) {
+            console.error("Failed to update doctor profile:", err);
+            showToast("Error updating doctor: " + err.message, "error");
         }
     };
 
@@ -563,6 +659,20 @@ export default function AdminDashboard() {
                             <Activity size={18} />
                             Admissions
                         </div>
+                        <div
+                            className={`nav-item ${activeTab === "users" ? "active" : ""}`}
+                            onClick={() => setActiveTab("users")}
+                        >
+                            <Users size={18} />
+                            User Registry
+                        </div>
+                        <div
+                            className={`nav-item ${activeTab === "doctors" ? "active" : ""}`}
+                            onClick={() => setActiveTab("doctors")}
+                        >
+                            <Stethoscope size={18} />
+                            Doctor Console
+                        </div>
                     </div>
 
                     <div className="user-section">
@@ -725,8 +835,237 @@ export default function AdminDashboard() {
                             </div>
                         </div>
                     )}
+
+                    {activeTab === "users" && (
+                        <div className="detail-box">
+                            <div className="box-header">
+                                <div className="box-title">System User Registry</div>
+                            </div>
+                            <div className="admissions-table-wrap">
+                                <table className="admissions-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Name</th>
+                                            <th>Email Address</th>
+                                            <th>Role</th>
+                                            <th>Created Date</th>
+                                            <th style={{ textAlign: "right" }}>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {users.map((u) => (
+                                            <tr key={u.id}>
+                                                <td style={{ fontWeight: "600" }}>{u.name}</td>
+                                                <td style={{ fontFamily: "monospace" }}>{u.email}</td>
+                                                <td>
+                                                    <span className="status-badge admitted" style={{ textTransform: "capitalize", background: u.role === 'admin' ? 'rgba(139,92,246,0.1)' : u.role === 'doctor' ? 'rgba(59,130,246,0.1)' : 'rgba(16,185,129,0.1)', color: u.role === 'admin' ? '#8b5cf6' : u.role === 'doctor' ? '#3b82f6' : '#059669' }}>
+                                                        {u.role}
+                                                    </span>
+                                                </td>
+                                                <td>{new Date(u.createdAt).toLocaleDateString()}</td>
+                                                <td style={{ textAlign: "right" }}>
+                                                    {u.role !== 'admin' && (
+                                                        <button 
+                                                            onClick={() => handleDeleteUser(u.id)}
+                                                            style={{ padding: "6px 12px", background: "#fee2e2", color: "#ef4444", border: "1px solid #fca5a5", borderRadius: "8px", fontWeight: "600", cursor: "pointer" }}
+                                                        >
+                                                            Delete
+                                                        </button>
+                                                    )}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    )}
+
+                    {activeTab === "doctors" && (
+                        <div className="detail-box">
+                            <div className="box-header">
+                                <div className="box-title">Attending Clinicians & Specialists</div>
+                            </div>
+                            <div className="admissions-table-wrap">
+                                <table className="admissions-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Doctor Name</th>
+                                            <th>Specialization</th>
+                                            <th>License No.</th>
+                                            <th>Phone</th>
+                                            <th>Availability</th>
+                                            <th style={{ textAlign: "right" }}>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {doctors.map((doc) => (
+                                            <tr key={doc.id}>
+                                                <td style={{ fontWeight: "600" }}>Dr. {doc.User?.name || "Attending Doctor"}</td>
+                                                <td>{doc.specialization || "General Medicine"}</td>
+                                                <td style={{ fontFamily: "monospace" }}>{doc.licenseNumber || "N/A"}</td>
+                                                <td>{doc.phone || "N/A"}</td>
+                                                <td>
+                                                    <span className="status-badge admitted" style={{ background: doc.availability === 'Available' ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)', color: doc.availability === 'Available' ? '#059669' : '#ef4444' }}>
+                                                        {doc.availability || 'Available'}
+                                                    </span>
+                                                </td>
+                                                <td style={{ textAlign: "right" }}>
+                                                    <div style={{ display: "flex", gap: "8px", justifyContent: "flex-end" }}>
+                                                        <button 
+                                                            onClick={() => setSelectedDoctor(doc)}
+                                                            style={{ padding: "6px 12px", background: "#f1f5f9", color: "#475569", border: "1px solid #cbd5e1", borderRadius: "8px", fontWeight: "600", cursor: "pointer" }}
+                                                        >
+                                                            Edit
+                                                        </button>
+                                                        <button 
+                                                            onClick={() => handleDeleteDoctor(doc.id)}
+                                                            style={{ padding: "6px 12px", background: "#fee2e2", color: "#ef4444", border: "1px solid #fca5a5", borderRadius: "8px", fontWeight: "600", cursor: "pointer" }}
+                                                        >
+                                                            Remove
+                                                        </button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    )}
                 </div>
             </div>
+
+            {/* Doctor Edit Modal */}
+            {selectedDoctor && (
+                <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(15, 23, 42, 0.7)", display: "flex", justifyContent: "center", alignItems: "center", zIndex: 1000 }}>
+                    <div style={{ background: "#ffffff", borderRadius: "24px", padding: "32px", maxWidth: "500px", width: "100%", margin: "20px", boxShadow: "0 10px 25px rgba(0,0,0,0.1)", border: "1px solid #e2e8f0" }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
+                            <h3 style={{ fontSize: "20px", fontWeight: 800, color: "#1e293b" }}>Edit Doctor Details</h3>
+                            <button onClick={() => setSelectedDoctor(null)} style={{ background: "none", border: "none", color: "#64748b", cursor: "pointer" }}><X size={20} /></button>
+                        </div>
+                        <form onSubmit={handleUpdateDoctor} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+                            <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                                <label style={{ fontSize: "12px", fontWeight: 600, color: "#475569" }}>Doctor Name</label>
+                                <input 
+                                    type="text" 
+                                    disabled 
+                                    value={`Dr. ${selectedDoctor.User?.name}`} 
+                                    style={{ padding: "12px", border: "1.5px solid #cbd5e1", borderRadius: "12px", background: "#f1f5f9", outline: "none", fontSize: "14px", color: "#475569" }}
+                                />
+                            </div>
+                            <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                                <label style={{ fontSize: "12px", fontWeight: 600, color: "#475569" }}>Specialization</label>
+                                <input 
+                                    type="text" 
+                                    required 
+                                    value={editDoctorForm.specialization} 
+                                    onChange={(e) => setEditDoctorForm({ ...editDoctorForm, specialization: e.target.value })}
+                                    style={{ padding: "12px", border: "1.5px solid #cbd5e1", borderRadius: "12px", outline: "none", fontSize: "14px" }}
+                                />
+                            </div>
+                            <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                                <label style={{ fontSize: "12px", fontWeight: 600, color: "#475569" }}>License Number</label>
+                                <input 
+                                    type="text" 
+                                    required 
+                                    value={editDoctorForm.licenseNumber} 
+                                    onChange={(e) => setEditDoctorForm({ ...editDoctorForm, licenseNumber: e.target.value })}
+                                    style={{ padding: "12px", border: "1.5px solid #cbd5e1", borderRadius: "12px", outline: "none", fontSize: "14px" }}
+                                />
+                            </div>
+                            <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                                <label style={{ fontSize: "12px", fontWeight: 600, color: "#475569" }}>Phone Number</label>
+                                <input 
+                                    type="text" 
+                                    value={editDoctorForm.phone} 
+                                    onChange={(e) => setEditDoctorForm({ ...editDoctorForm, phone: e.target.value })}
+                                    style={{ padding: "12px", border: "1.5px solid #cbd5e1", borderRadius: "12px", outline: "none", fontSize: "14px" }}
+                                />
+                            </div>
+                            <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                                <label style={{ fontSize: "12px", fontWeight: 600, color: "#475569" }}>Availability Status</label>
+                                <select 
+                                    value={editDoctorForm.availability} 
+                                    onChange={(e) => setEditDoctorForm({ ...editDoctorForm, availability: e.target.value })}
+                                    style={{ padding: "12px", border: "1.5px solid #cbd5e1", borderRadius: "12px", outline: "none", fontSize: "14px" }}
+                                >
+                                    <option value="Available">Available</option>
+                                    <option value="On Duty">On Duty</option>
+                                    <option value="On Call">On Call</option>
+                                    <option value="Offline / Off Duty">Offline / Off Duty</option>
+                                </select>
+                            </div>
+                            <button 
+                                type="submit" 
+                                style={{ padding: "14px", background: "linear-gradient(135deg, #3b82f6, #1d4ed8)", border: "none", borderRadius: "12px", color: "#fff", fontWeight: 700, cursor: "pointer", marginTop: "10px" }}
+                            >
+                                Save Changes
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            )}
+
+            {/* Custom Confirmation Modal */}
+            {confirmModal && (
+                <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(15, 23, 42, 0.7)", display: "flex", justifyContent: "center", alignItems: "center", zIndex: 9999 }}>
+                    <div style={{ background: "#ffffff", borderRadius: "24px", padding: "32px", maxWidth: "450px", width: "100%", margin: "20px", boxShadow: "0 20px 40px rgba(0,0,0,0.15)", border: "1px solid #e2e8f0" }}>
+                        <h3 style={{ fontSize: "18px", fontWeight: 800, color: "#0f172a", marginBottom: "12px" }}>{confirmModal.title}</h3>
+                        <p style={{ fontSize: "14px", color: "#475569", lineHeight: "1.5", marginBottom: "24px" }}>{confirmModal.message}</p>
+                        <div style={{ display: "flex", gap: "12px", justifyContent: "flex-end" }}>
+                            <button 
+                                onClick={() => setConfirmModal(null)} 
+                                style={{ padding: "10px 20px", background: "#f1f5f9", color: "#475569", border: "1px solid #cbd5e1", borderRadius: "12px", fontWeight: "600", cursor: "pointer" }}
+                            >
+                                Cancel
+                            </button>
+                            <button 
+                                onClick={() => { confirmModal.onConfirm(); setConfirmModal(null); }} 
+                                style={{ padding: "10px 20px", background: "#ef4444", color: "#ffffff", border: "none", borderRadius: "12px", fontWeight: "600", cursor: "pointer" }}
+                            >
+                                Confirm Action
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Floating Toast Notification */}
+            {toast && (
+                <div style={{
+                    position: "fixed",
+                    bottom: "24px",
+                    right: "24px",
+                    background: toast.type === "error" ? "#fecaca" : toast.type === "success" ? "#d1fae5" : "#e0f2fe",
+                    color: toast.type === "error" ? "#991b1b" : toast.type === "success" ? "#065f46" : "#0369a1",
+                    border: `1px solid ${toast.type === "error" ? "#fca5a5" : toast.type === "success" ? "#a7f3d0" : "#7dd3fc"}`,
+                    padding: "16px 24px",
+                    borderRadius: "16px",
+                    boxShadow: "0 10px 30px rgba(0, 0, 0, 0.15)",
+                    zIndex: 9999,
+                    fontWeight: "600",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "12px"
+                }}>
+                    <span>{toast.message}</span>
+                    <button 
+                        onClick={() => setToast(null)} 
+                        style={{ 
+                            background: "none", 
+                            border: "none", 
+                            color: "inherit", 
+                            cursor: "pointer", 
+                            fontWeight: "800",
+                            fontSize: "14px",
+                            marginLeft: "8px" 
+                        }}
+                    >
+                        ✕
+                    </button>
+                </div>
+            )}
         </>
     );
 }
