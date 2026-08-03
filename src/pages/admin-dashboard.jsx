@@ -35,6 +35,7 @@ export default function AdminDashboard() {
 
     const [users, setUsers] = useState([]);
     const [doctors, setDoctors] = useState([]);
+    const [nurses, setNurses] = useState([]);
     const [selectedDoctor, setSelectedDoctor] = useState(null);
     const [editDoctorForm, setEditDoctorForm] = useState({
         specialization: "",
@@ -89,6 +90,12 @@ export default function AdminDashboard() {
             const doctorsRes = await api.get("/admin/doctors");
             if (doctorsRes.data?.success) {
                 setDoctors(doctorsRes.data.data);
+            }
+
+            // Fetch nurses registry
+            const nursesRes = await api.get("/admin/nurses");
+            if (nursesRes.data?.success) {
+                setNurses(nursesRes.data.data);
             }
 
             // Fetch health status
@@ -189,6 +196,70 @@ export default function AdminDashboard() {
         } catch (err) {
             console.error("Failed to update doctor profile:", err);
             showToast("Error updating doctor: " + err.message, "error");
+        }
+    };
+
+    const handleApproveDoctor = async (doctorId) => {
+        try {
+            const res = await api.put(`/admin/doctors/${doctorId}/approve`);
+            if (res.data?.success) {
+                showToast("Doctor registration approved! Clinician can now access their dashboard.", "success");
+                fetchAdminData();
+            } else {
+                showToast(res.data?.message || "Failed to approve doctor.", "error");
+            }
+        } catch (err) {
+            console.error("Failed to approve doctor:", err);
+            showToast("Error approving doctor: " + (err.response?.data?.message || err.message), "error");
+        }
+    };
+
+    const handleRejectDoctor = async (doctorId) => {
+        const reason = prompt("Enter reason for rejection (optional):", "Credentials verification failed.");
+        if (reason === null) return;
+        try {
+            const res = await api.put(`/admin/doctors/${doctorId}/reject`, { reason });
+            if (res.data?.success) {
+                showToast("Doctor application rejected.", "info");
+                fetchAdminData();
+            } else {
+                showToast(res.data?.message || "Failed to reject doctor.", "error");
+            }
+        } catch (err) {
+            console.error("Failed to reject doctor:", err);
+            showToast("Error rejecting doctor: " + (err.response?.data?.message || err.message), "error");
+        }
+    };
+
+    const handleApproveNurse = async (nurseId) => {
+        try {
+            const res = await api.put(`/admin/nurses/${nurseId}/approve`);
+            if (res.data?.success) {
+                showToast("Nurse registration approved! Nurse can now access their console.", "success");
+                fetchAdminData();
+            } else {
+                showToast(res.data?.message || "Failed to approve nurse.", "error");
+            }
+        } catch (err) {
+            console.error("Failed to approve nurse:", err);
+            showToast("Error approving nurse: " + (err.response?.data?.message || err.message), "error");
+        }
+    };
+
+    const handleRejectNurse = async (nurseId) => {
+        const reason = prompt("Enter reason for rejection (optional):", "Credentials / CV verification failed.");
+        if (reason === null) return;
+        try {
+            const res = await api.put(`/admin/nurses/${nurseId}/reject`, { reason });
+            if (res.data?.success) {
+                showToast("Nurse application rejected.", "info");
+                fetchAdminData();
+            } else {
+                showToast(res.data?.message || "Failed to reject nurse.", "error");
+            }
+        } catch (err) {
+            console.error("Failed to reject nurse:", err);
+            showToast("Error rejecting nurse: " + (err.response?.data?.message || err.message), "error");
         }
     };
 
@@ -673,6 +744,13 @@ export default function AdminDashboard() {
                             <Stethoscope size={18} />
                             Doctor Console
                         </div>
+                        <div
+                            className={`nav-item ${activeTab === "nurses" ? "active" : ""}`}
+                            onClick={() => setActiveTab("nurses")}
+                        >
+                            <HeartPulse size={18} />
+                            Nurse Verification Desk
+                        </div>
                     </div>
 
                     <div className="user-section">
@@ -884,7 +962,7 @@ export default function AdminDashboard() {
                     {activeTab === "doctors" && (
                         <div className="detail-box">
                             <div className="box-header">
-                                <div className="box-title">Attending Clinicians & Specialists</div>
+                                <div className="box-title">Doctor Verification Desk & Attending Clinicians</div>
                             </div>
                             <div className="admissions-table-wrap">
                                 <table className="admissions-table">
@@ -893,9 +971,9 @@ export default function AdminDashboard() {
                                             <th>Doctor Name</th>
                                             <th>Specialization</th>
                                             <th>License No.</th>
-                                            <th>Phone</th>
-                                            <th>Availability</th>
-                                            <th style={{ textAlign: "right" }}>Actions</th>
+                                            <th>Credentials & License</th>
+                                            <th>Verification Status</th>
+                                            <th style={{ textAlign: "right" }}>Approval Actions</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -904,26 +982,164 @@ export default function AdminDashboard() {
                                                 <td style={{ fontWeight: "600" }}>Dr. {doc.User?.name || "Attending Doctor"}</td>
                                                 <td>{doc.specialization || "General Medicine"}</td>
                                                 <td style={{ fontFamily: "monospace" }}>{doc.licenseNumber || "N/A"}</td>
-                                                <td>{doc.phone || "N/A"}</td>
                                                 <td>
-                                                    <span className="status-badge admitted" style={{ background: doc.availability === 'Available' ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)', color: doc.availability === 'Available' ? '#059669' : '#ef4444' }}>
-                                                        {doc.availability || 'Available'}
+                                                    <div style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px" }}>
+                                                        {doc.nicFrontUrl && (
+                                                            <a href={doc.nicFrontUrl} target="_blank" rel="noreferrer" style={{ color: "#059669", textDecoration: "none", fontWeight: 600 }}>
+                                                                🖼️ NIC Front Document
+                                                            </a>
+                                                        )}
+                                                        {doc.nicBackUrl && (
+                                                            <a href={doc.nicBackUrl} target="_blank" rel="noreferrer" style={{ color: "#059669", textDecoration: "none", fontWeight: 600 }}>
+                                                                🖼️ NIC Back Document
+                                                            </a>
+                                                        )}
+                                                        {doc.licenseDocumentUrl ? (
+                                                            <a href={doc.licenseDocumentUrl} target="_blank" rel="noreferrer" style={{ color: "#2563eb", textDecoration: "none", fontWeight: 700 }}>
+                                                                📕 Medical License (PDF)
+                                                            </a>
+                                                        ) : (
+                                                            <span style={{ color: "#94a3b8", fontStyle: "italic" }}>No PDF uploaded</span>
+                                                        )}
+                                                    </div>
+                                                </td>
+                                                <td>
+                                                    <span className="status-badge admitted" style={{
+                                                        background: doc.status === 'Approved' ? 'rgba(16,185,129,0.12)' : doc.status === 'Rejected' ? 'rgba(239,68,68,0.12)' : 'rgba(234,179,8,0.15)',
+                                                        color: doc.status === 'Approved' ? '#059669' : doc.status === 'Rejected' ? '#dc2626' : '#d97706',
+                                                        fontWeight: 700
+                                                    }}>
+                                                        {doc.status || 'Approved'}
                                                     </span>
+                                                    {doc.rejectionReason && (
+                                                        <div style={{ fontSize: "10px", color: "#dc2626", marginTop: "2px" }}>
+                                                            {doc.rejectionReason}
+                                                        </div>
+                                                    )}
                                                 </td>
                                                 <td style={{ textAlign: "right" }}>
                                                     <div style={{ display: "flex", gap: "8px", justifyContent: "flex-end" }}>
+                                                        {doc.status !== 'Approved' && (
+                                                            <button 
+                                                                onClick={() => handleApproveDoctor(doc.id)}
+                                                                style={{ padding: "6px 12px", background: "#dcfce7", color: "#166534", border: "1px solid #86efac", borderRadius: "8px", fontWeight: "700", cursor: "pointer" }}
+                                                            >
+                                                                Approve
+                                                            </button>
+                                                        )}
+                                                        {doc.status !== 'Rejected' && (
+                                                            <button 
+                                                                onClick={() => handleRejectDoctor(doc.id)}
+                                                                style={{ padding: "6px 12px", background: "#fee2e2", color: "#991b1b", border: "1px solid #fca5a5", borderRadius: "8px", fontWeight: "700", cursor: "pointer" }}
+                                                            >
+                                                                Reject
+                                                            </button>
+                                                        )}
                                                         <button 
                                                             onClick={() => setSelectedDoctor(doc)}
-                                                            style={{ padding: "6px 12px", background: "#f1f5f9", color: "#475569", border: "1px solid #cbd5e1", borderRadius: "8px", fontWeight: "600", cursor: "pointer" }}
+                                                            style={{ padding: "6px 10px", background: "#f1f5f9", color: "#475569", border: "1px solid #cbd5e1", borderRadius: "8px", fontWeight: "600", cursor: "pointer" }}
                                                         >
                                                             Edit
                                                         </button>
                                                         <button 
                                                             onClick={() => handleDeleteDoctor(doc.id)}
-                                                            style={{ padding: "6px 12px", background: "#fee2e2", color: "#ef4444", border: "1px solid #fca5a5", borderRadius: "8px", fontWeight: "600", cursor: "pointer" }}
+                                                            style={{ padding: "6px 10px", background: "#f8fafc", color: "#94a3b8", border: "1px solid #e2e8f0", borderRadius: "8px", fontWeight: "600", cursor: "pointer" }}
                                                         >
                                                             Remove
                                                         </button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    )}
+
+                    {activeTab === "nurses" && (
+                        <div className="detail-box">
+                            <div className="box-header">
+                                <div className="box-title">Nurse Verification Desk & Staff Registrations</div>
+                            </div>
+                            <div className="admissions-table-wrap">
+                                <table className="admissions-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Nurse Name</th>
+                                            <th>Department / Ward</th>
+                                            <th>License No.</th>
+                                            <th>Verification Credentials & CV</th>
+                                            <th>Verification Status</th>
+                                            <th style={{ textAlign: "right" }}>Approval Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {nurses.map((nur) => (
+                                            <tr key={nur.id}>
+                                                <td style={{ fontWeight: "600" }}>Nurse {nur.User?.name || "Staff Nurse"}</td>
+                                                <td>{nur.department || "General Ward"}</td>
+                                                <td style={{ fontFamily: "monospace" }}>{nur.licenseNumber || "N/A"}</td>
+                                                <td>
+                                                    <div style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px" }}>
+                                                        {nur.nicFrontUrl && (
+                                                            <a href={nur.nicFrontUrl} target="_blank" rel="noreferrer" style={{ color: "#2563eb", textDecoration: "none", fontWeight: 600 }}>
+                                                                🖼️ NIC Front Document
+                                                            </a>
+                                                        )}
+                                                        {nur.nicBackUrl && (
+                                                            <a href={nur.nicBackUrl} target="_blank" rel="noreferrer" style={{ color: "#2563eb", textDecoration: "none", fontWeight: 600 }}>
+                                                                🖼️ NIC Back Document
+                                                            </a>
+                                                        )}
+                                                        {nur.licenseDocumentUrl ? (
+                                                            <a href={nur.licenseDocumentUrl} target="_blank" rel="noreferrer" style={{ color: "#059669", textDecoration: "none", fontWeight: 700 }}>
+                                                                📕 Nursing License (PDF)
+                                                            </a>
+                                                        ) : (
+                                                            <span style={{ color: "#94a3b8", fontStyle: "italic" }}>No PDF uploaded</span>
+                                                        )}
+                                                        {nur.cvDocumentUrl ? (
+                                                            <a href={nur.cvDocumentUrl} target="_blank" rel="noreferrer" style={{ color: "#7c3aed", textDecoration: "none", fontWeight: 700 }}>
+                                                                📄 Nurse CV / Resume
+                                                            </a>
+                                                        ) : (
+                                                            <span style={{ color: "#94a3b8", fontStyle: "italic" }}>No CV uploaded</span>
+                                                        )}
+                                                    </div>
+                                                </td>
+                                                <td>
+                                                    <span className="status-badge admitted" style={{
+                                                        background: nur.status === 'Approved' ? 'rgba(16,185,129,0.12)' : nur.status === 'Rejected' ? 'rgba(239,68,68,0.12)' : 'rgba(234,179,8,0.15)',
+                                                        color: nur.status === 'Approved' ? '#059669' : nur.status === 'Rejected' ? '#dc2626' : '#d97706',
+                                                        fontWeight: 700
+                                                    }}>
+                                                        {nur.status || 'Pending'}
+                                                    </span>
+                                                    {nur.rejectionReason && (
+                                                        <div style={{ fontSize: "10px", color: "#dc2626", marginTop: "2px" }}>
+                                                            {nur.rejectionReason}
+                                                        </div>
+                                                    )}
+                                                </td>
+                                                <td style={{ textAlign: "right" }}>
+                                                    <div style={{ display: "flex", gap: "8px", justifyContent: "flex-end" }}>
+                                                        {nur.status !== 'Approved' && (
+                                                            <button 
+                                                                onClick={() => handleApproveNurse(nur.id)}
+                                                                style={{ padding: "6px 12px", background: "#dcfce7", color: "#166534", border: "1px solid #86efac", borderRadius: "8px", fontWeight: "700", cursor: "pointer" }}
+                                                            >
+                                                                Approve
+                                                            </button>
+                                                        )}
+                                                        {nur.status !== 'Rejected' && (
+                                                            <button 
+                                                                onClick={() => handleRejectNurse(nur.id)}
+                                                                style={{ padding: "6px 12px", background: "#fee2e2", color: "#991b1b", border: "1px solid #fca5a5", borderRadius: "8px", fontWeight: "700", cursor: "pointer" }}
+                                                            >
+                                                                Reject
+                                                            </button>
+                                                        )}
                                                     </div>
                                                 </td>
                                             </tr>
