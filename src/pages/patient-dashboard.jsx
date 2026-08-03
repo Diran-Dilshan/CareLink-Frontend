@@ -4,6 +4,7 @@ import api from "../services/api";
 import {
     Activity,
     ArrowRight,
+    Calendar,
     CalendarClock,
     CheckCircle2,
     ClipboardList,
@@ -35,55 +36,12 @@ import {
 /* ─── Data ────────────────────────────────────────────────────────────── */
 
 const dashboardTabs = [
-    { id: "overview",      label: "Overview",      icon: Activity },
-    { id: "medications",   label: "Medications",   icon: Pill },
-    { id: "appointments",  label: "Appointments",  icon: CalendarClock },
-    { id: "records",       label: "Records",       icon: FileText },
-    { id: "support",       label: "Support",       icon: PhoneCall },
-];
-
-const stats = [
-    { label: "Wellbeing",  value: "Stable",           detail: "Recovery on track",  icon: HeartPulse, color: "#10b981", bg: "rgba(16,185,129,0.1)",  trend: "+2%" },
-    { label: "Next Visit", value: "Tomorrow",          detail: "09:30 · Cardiology", icon: CalendarClock, color: "#3b82f6", bg: "rgba(59,130,246,0.1)", trend: "Upcoming" },
-    { label: "Medication", value: "96%",               detail: "2 doses due today",  icon: Pill, color: "#8b5cf6", bg: "rgba(139,92,246,0.1)",  trend: "↑ 4%" },
-    { label: "Alerts",     value: "1 Active",          detail: "Follow-up required", icon: ShieldAlert, color: "#f59e0b", bg: "rgba(245,158,11,0.1)",  trend: "Review" },
-];
-
-const medicationSchedule = [
-    { name: "Amlodipine 5mg",    time: "08:00 AM", status: "Taken", note: "After breakfast",      progress: 100 },
-    { name: "Atorvastatin 20mg", time: "08:00 PM", status: "Due",   note: "After dinner w/ water", progress: 0   },
-    { name: "Vitamin D",         time: "08:00 AM", status: "Taken", note: "Daily supplement",      progress: 100 },
-];
-
-const careSteps = [
-    { text: "Check blood pressure every morning",     done: true  },
-    { text: "Upload symptoms if they change",         done: false },
-    { text: "Complete the follow-up blood test",      done: false },
-    { text: "Review diet notes with the care team",   done: false },
-];
-
-const recentUpdates = [
-    { title: "Lab results reviewed",       detail: "Kidney markers remain within the expected recovery range.", time: "Today, 07:20 AM",      dot: "#10b981" },
-    { title: "Nurse check-in completed",   detail: "Blood pressure and symptom notes were logged successfully.", time: "Yesterday, 06:10 PM",  dot: "#3b82f6" },
-    { title: "Medication reminder sent",   detail: "Evening dose reminder scheduled for 8:00 PM.",              time: "Yesterday, 05:15 PM",  dot: "#8b5cf6" },
-];
-
-const careTeam = [
-    { role: "Primary Doctor",  name: "Dr. Anjali Perera",    initial: "A", color: "#10b981" },
-    { role: "Nurse Contact",   name: "Nurse Jessica Smith",  initial: "J", color: "#3b82f6" },
-    { role: "Patient Support", name: "CareLink Help Desk",   initial: "C", color: "#8b5cf6" },
-];
-
-const appointments = [
-    { date: "Tomorrow",   time: "09:30 AM", type: "Cardiology Review",          doctor: "Dr. Anjali Perera",  status: "Confirmed", urgent: true  },
-    { date: "Friday",     time: "03:00 PM", type: "Lab Follow-up & Med Review", doctor: "Dr. Anjali Perera",  status: "Scheduled", urgent: false },
-    { date: "Next Monday",time: "11:00 AM", type: "General Check-up",           doctor: "Nurse Jessica Smith",status: "Pending",   urgent: false },
-];
-
-const records = [
-    { name: "Blood Test Results",   date: "14 June 2025", detail: "Creatinine, eGFR, and electrolytes reviewed by clinician.", tag: "Lab Report" },
-    { name: "Discharge Notes",      date: "13 June 2025", detail: "Recovery instructions and home monitoring guidance.",        tag: "Discharge" },
-    { name: "Cardiology Report",    date: "01 June 2025", detail: "ECG and echocardiogram findings — all within normal range.", tag: "Specialist" },
+    { id: "overview", label: "Overview", icon: Activity },
+    { id: "profile", label: "Profile", icon: UserRound },
+    { id: "medications", label: "Medications", icon: Pill },
+    { id: "appointments", label: "Appointments", icon: CalendarClock },
+    { id: "records", label: "Records", icon: FileText },
+    { id: "support", label: "Support", icon: PhoneCall },
 ];
 
 const diseaseProfiles = [
@@ -1498,19 +1456,135 @@ const css = `
     background: rgba(16,185,129,0.12);
     transform: translateY(-1px);
 }
+
+/* ── Profile tab ── */
+.pd-profile-grid {
+    display: grid;
+    gap: 18px;
+}
+@media (min-width: 1024px) {
+    .pd-profile-grid { grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr); }
+}
+.pd-profile-form,
+.pd-profile-card {
+    background: linear-gradient(180deg, rgba(255,255,255,0.96), rgba(236,253,245,0.82));
+    border: 1px solid rgba(16,185,129,0.10);
+    border-radius: 22px;
+    padding: 20px;
+    box-shadow: 0 16px 40px rgba(5,150,105,0.08);
+}
+.pd-profile-section-title {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.22em;
+    font-weight: 700;
+    color: #059669;
+    margin-bottom: 14px;
+}
+.pd-profile-fields {
+    display: grid;
+    gap: 14px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.pd-field { display: grid; gap: 8px; }
+.pd-field-full { grid-column: 1 / -1; }
+.pd-field span { font-size: 12px; font-weight: 700; color: #065f46; }
+.pd-input,
+.pd-textarea {
+    width: 100%;
+    border: 1px solid rgba(16,185,129,0.14);
+    background: rgba(255,255,255,0.86);
+    color: #043d32;
+    border-radius: 14px;
+    padding: 12px 14px;
+    font: inherit;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s, transform 0.15s;
+}
+.pd-textarea { resize: vertical; min-height: 110px; }
+.pd-input:focus,
+.pd-textarea:focus {
+    border-color: #10b981;
+    box-shadow: 0 0 0 4px rgba(16,185,129,0.10);
+}
+.pd-profile-actions {
+    display: grid;
+    gap: 10px;
+    margin-top: 16px;
+}
+@media (min-width: 640px) {
+    .pd-profile-actions { grid-template-columns: auto 1fr; align-items: center; }
+}
+.pd-profile-save {
+    border: none;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #10b981, #059669);
+    color: #fff;
+    font-weight: 700;
+    padding: 12px 18px;
+    cursor: pointer;
+    box-shadow: 0 10px 24px rgba(16,185,129,0.18);
+}
+.pd-profile-save:disabled { opacity: 0.72; cursor: progress; }
+.pd-profile-note { font-size: 12.5px; color: #065f46; line-height: 1.5; }
+.pd-profile-side { display: grid; gap: 16px; }
+.pd-route-flag {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+.pd-route-flag span {
+    padding: 7px 10px;
+    border-radius: 999px;
+    background: rgba(16,185,129,0.10);
+    color: #065f46;
+    font-size: 12px;
+    font-weight: 700;
+}
+.pd-route-text {
+    color: #065f46;
+    font-size: 13px;
+    line-height: 1.65;
+}
+.pd-visit-list { display: grid; gap: 12px; }
+.pd-visit-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 14px 16px;
+    border-radius: 16px;
+    background: rgba(255,255,255,0.82);
+    border: 1px solid rgba(16,185,129,0.10);
+}
+.pd-visit-title { font-weight: 700; color: #022c22; font-size: 13.5px; }
+.pd-visit-meta { margin-top: 4px; color: #065f46; font-size: 12px; line-height: 1.45; }
+.pd-visit-status {
+    flex-shrink: 0;
+    padding: 7px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: capitalize;
+}
+.pd-visit-status.scheduled { background: rgba(59,130,246,0.10); color: #1d4ed8; }
+.pd-visit-status.completed { background: rgba(16,185,129,0.10); color: #059669; }
+.pd-visit-status.cancelled { background: rgba(239,68,68,0.10); color: #dc2626; }
+.pd-visit-status.no-show { background: rgba(245,158,11,0.10); color: #d97706; }
 `;
 
 /* ─── Component ───────────────────────────────────────────────────────── */
 
 
 export default function PatientDashboard() {
-    const navigate     = useNavigate();
+    const navigate = useNavigate();
     const [activeTab, setActiveTab] = useState("overview");
 
     // AI Symptom Chat state
     const [aiMessages, setAiMessages] = useState([]);
     const [aiSymptoms, setAiSymptoms] = useState("");
-    const [aiLoading,  setAiLoading]  = useState(false);
+    const [aiLoading, setAiLoading] = useState(false);
 
     // File upload state
     const [selectedFile, setSelectedFile] = useState(null);
@@ -1524,6 +1598,16 @@ export default function PatientDashboard() {
     const [scheduleList, setScheduleList] = useState([]);
     const [prescriptionList, setPrescriptionList] = useState([]);
     const [doctorsList, setDoctorsList] = useState([]);
+    const [profileForm, setProfileForm] = useState({
+        name: "",
+        age: "",
+        gender: "",
+        bloodType: "",
+        phone: "",
+        address: "",
+        medicalHistory: "",
+    });
+    const [profileSaving, setProfileSaving] = useState(false);
 
     // Toast notification state
     const [toast, setToast] = useState(null);
@@ -1538,6 +1622,7 @@ export default function PatientDashboard() {
     const [aptDate, setAptDate] = useState("");
     const [aptTimeSlot, setAptTimeSlot] = useState("");
     const [aptNotes, setAptNotes] = useState("");
+    const [aptSubmitting, setAptSubmitting] = useState(false);
 
     const handleLogout = () => {
         localStorage.removeItem("token");
@@ -1575,11 +1660,22 @@ export default function PatientDashboard() {
                 setPatientInfo(data);
                 setCarePlanList(data.CareSteps || []);
                 setRecentLogs(data.HealthUpdates || []);
-                setScheduleList(res.data.appointments || []);
+                if (res.data.appointments && res.data.appointments.length > 0) {
+                    setScheduleList(res.data.appointments);
+                }
                 setPrescriptionList(res.data.prescriptions || []);
             }
         } catch (err) {
             console.error("Failed to fetch patient profile data:", err);
+        }
+
+        try {
+            const aptRes = await api.get("/appointments");
+            if (aptRes.data?.success && aptRes.data.data) {
+                setScheduleList(aptRes.data.data);
+            }
+        } catch (err) {
+            console.error("Failed to fetch appointments:", err);
         }
 
         try {
@@ -1591,6 +1687,20 @@ export default function PatientDashboard() {
             console.error("Failed to fetch doctors list:", err);
         }
     };
+
+    useEffect(() => {
+        if (!patientInfo) return;
+
+        setProfileForm({
+            name: patientInfo.User?.name || "",
+            age: patientInfo.age ?? "",
+            gender: patientInfo.gender || "",
+            bloodType: patientInfo.bloodType || "",
+            phone: patientInfo.phone || "",
+            address: patientInfo.address || "",
+            medicalHistory: patientInfo.medicalHistory || "",
+        });
+    }, [patientInfo]);
 
     useEffect(() => {
         const verifySession = async () => {
@@ -1620,8 +1730,68 @@ export default function PatientDashboard() {
         }
     };
 
+    const handleProfileFieldChange = (field, value) => {
+        setProfileForm((prev) => ({ ...prev, [field]: value }));
+    };
+
+    const handleProfileSave = async (e) => {
+        e.preventDefault();
+        if (profileSaving) return;
+
+        const trimmedName = profileForm.name.trim();
+        if (!trimmedName) {
+            showToast("Full name is required.", "error");
+            return;
+        }
+
+        setProfileSaving(true);
+        try {
+            const parsedAge = profileForm.age === "" ? null : Number(profileForm.age);
+            const payload = {
+                name: trimmedName,
+                age: Number.isNaN(parsedAge) ? null : parsedAge,
+                gender: profileForm.gender.trim(),
+                bloodType: profileForm.bloodType.trim(),
+                phone: profileForm.phone.trim(),
+                address: profileForm.address.trim(),
+                medicalHistory: profileForm.medicalHistory.trim(),
+            };
+
+            const res = await api.put("/patients/profile", payload);
+            if (res.data?.success) {
+                const updated = res.data.data;
+                setPatientInfo(updated);
+                if (updated?.User) {
+                    const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
+                    localStorage.setItem("user", JSON.stringify({ ...storedUser, name: updated.User.name }));
+                }
+                showToast("Patient profile updated successfully.", "success");
+                fetchPatientData();
+            }
+        } catch (err) {
+            console.error("Failed to save profile:", err);
+            showToast(err.response?.data?.message || "Unable to save profile changes.", "error");
+        } finally {
+            setProfileSaving(false);
+        }
+    };
+
     const handleBookAppointment = async (e) => {
         e.preventDefault();
+        if (!aptDoctorId) {
+            showToast("Please select a doctor for your appointment.", "error");
+            return;
+        }
+        if (!aptDate) {
+            showToast("Please select a date for your visit.", "error");
+            return;
+        }
+        if (!aptTimeSlot) {
+            showToast("Please select a time slot.", "error");
+            return;
+        }
+
+        setAptSubmitting(true);
         try {
             const res = await api.post("/appointments", {
                 doctorId: aptDoctorId,
@@ -1635,10 +1805,38 @@ export default function PatientDashboard() {
                 setAptDate("");
                 setAptTimeSlot("");
                 setAptNotes("");
-                fetchPatientData();
+                showToast("Appointment confirmed & scheduled successfully!", "success");
+                await fetchPatientData();
+                setActiveTab("appointments");
+            } else {
+                showToast(res.data?.message || "Failed to confirm appointment.", "error");
             }
         } catch (err) {
             console.error("Failed to book appointment:", err);
+            showToast(err.response?.data?.message || "Failed to confirm appointment. Please try again.", "error");
+        } finally {
+            setAptSubmitting(false);
+        }
+    };
+
+    const handleAppointmentReportUpload = async (appointmentId, file) => {
+        if (!file) return;
+        const formData = new FormData();
+        formData.append("report", file);
+        try {
+            showToast("Uploading medical report for your attending doctor...", "info");
+            const res = await api.post(`/appointments/${appointmentId}/report`, formData, {
+                headers: { "Content-Type": "multipart/form-data" }
+            });
+            if (res.data?.success) {
+                showToast("Medical report uploaded! Saved securely in Supabase for your doctor.", "success");
+                await fetchPatientData();
+            } else {
+                showToast(res.data?.message || "Failed to upload medical report.", "error");
+            }
+        } catch (err) {
+            console.error("Failed to upload appointment report:", err);
+            showToast(err.response?.data?.message || "Failed to upload medical report.", "error");
         }
     };
 
@@ -1648,9 +1846,9 @@ export default function PatientDashboard() {
 
         const fileAttachedText = selectedFile ? `📄 [Document: ${selectedFile.name}]` : '';
         const displayMsgText = text ? (fileAttachedText ? `${text}\n${fileAttachedText}` : text) : fileAttachedText;
-        
-        const userMsg = { 
-            role: "user", 
+
+        const userMsg = {
+            role: "user",
             text: displayMsgText,
             filePreview: filePreview,
             fileName: selectedFile ? selectedFile.name : null
@@ -1658,20 +1856,20 @@ export default function PatientDashboard() {
 
         setAiMessages((prev) => [...prev, userMsg]);
         setAiSymptoms("");
-        
+
         const fileToUpload = selectedFile;
         setSelectedFile(null);
         setFilePreview(null);
         setAiLoading(true);
-        
+
         try {
             let data;
-            
+
             if (fileToUpload) {
                 const formData = new FormData();
                 formData.append("document", fileToUpload);
                 formData.append("symptomsText", text);
-                
+
                 const res = await api.post("/triage/assess-document", formData, {
                     headers: {
                         "Content-Type": "multipart/form-data"
@@ -1681,29 +1879,31 @@ export default function PatientDashboard() {
             } else {
                 const symptomsList = text.split(/[\n,;]/).map(s => s.trim()).filter(Boolean);
                 const requestSymptoms = symptomsList.length > 0 ? symptomsList : [text];
-                
+
                 const res = await api.post("/triage/diagnose", {
                     symptoms: requestSymptoms,
                     symptomsText: text
                 });
                 data = res.data;
             }
-            
+
             if (data && data.success) {
                 const prediction = {
-                    condition: data.predictedDisease || "No Condition Matched",
-                    confidence: data.confidence || 0,
-                    matchLabel: data.urgencyLabel || "Self-Care at Home",
-                    summary: data.data.aiRecommendation || data.recommendation || "",
+                    condition: data.predictedDisease || (fileToUpload ? "Medical Diagnostic Report Review" : "Symptom Assessment"),
+                    confidence: data.confidence || 85,
+                    matchLabel: data.urgencyLabel || "Clinician Review Recommended",
+                    summary: data.recommendation || data.data?.aiRecommendation || "Report uploaded and analyzed. Recommended specialist consultation below.",
                     matchedSymptoms: data.matchedSymptoms || [],
                     careAdvice: [
-                        data.data.aiRecommendation || "",
+                        data.recommendation || data.data?.aiRecommendation || "Schedule a consultation with a specialist for detailed evaluation.",
                         data.specialistType ? `Suggested specialist: ${data.specialistType}` : "Consult a clinician"
                     ],
-                    redFlags: data.urgencyLevel === 'emergency' 
-                        ? ["Seek immediate emergency care!"] 
+                    redFlags: data.urgencyLevel === 'emergency'
+                        ? ["Seek immediate emergency care!"]
                         : ["Worsening of current symptoms", "Development of new severe symptoms", "If symptoms do not improve as expected"],
-                    severity: data.urgencyLevel || "self_care",
+                    severity: data.urgencyLevel || "doctor_recommended",
+                    specialistType: data.specialistType || "General Physician",
+                    recommendedDoctors: data.recommendedDoctors || [],
                     alternatives: [],
                     diseaseOptions: [],
                     documentUrl: data.documentUrl || null,
@@ -1714,7 +1914,7 @@ export default function PatientDashboard() {
             } else {
                 setAiMessages((prev) => [...prev, { role: "ai", text: "Sorry, I couldn't process that. Please try again." }]);
             }
-        } catch(e) {
+        } catch (e) {
             console.error("AI analysis failed:", e);
             setAiMessages((prev) => [...prev, { role: "ai", text: "Sorry, the prediction service is currently unavailable." }]);
         } finally {
@@ -1726,26 +1926,24 @@ export default function PatientDashboard() {
     const completedCount = carePlanList.filter(s => s.done).length;
     const totalCount = carePlanList.length;
     const progressPercent = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+    const visitHistory = [...scheduleList].sort((a, b) => new Date(b.appointmentDate) - new Date(a.appointmentDate));
+    const latestTriage = triageHistory[0] || null;
 
     // Build dynamic statistics
     const dynamicStats = [
-        { label: "Wellbeing",  value: patientInfo?.wellbeingStatus || "Stable",           detail: "Recovery on track",  icon: HeartPulse, color: "#10b981", bg: "rgba(16,185,129,0.1)",  trend: "+2%" },
+        { label: "Wellbeing", value: patientInfo?.wellbeingStatus || "Stable", detail: "Recovery on track", icon: HeartPulse, color: "#10b981", bg: "rgba(16,185,129,0.1)", trend: "+2%" },
         { label: "Next Visit", value: scheduleList.length > 0 ? new Date(scheduleList[0].appointmentDate).toLocaleDateString() : "None Scheduled", detail: scheduleList.length > 0 ? `${scheduleList[0].timeSlot} · ${scheduleList[0].Doctor?.User?.name || "Consultation"}` : "No upcoming visits", icon: CalendarClock, color: "#3b82f6", bg: "rgba(59,130,246,0.1)", trend: "Upcoming" },
-        { label: "Medication", value: patientInfo ? `${patientInfo.medicationAdherence}%` : "96%",              detail: prescriptionList.length > 0 ? `${prescriptionList.length} active prescriptions` : "No active prescriptions",  icon: Pill, color: "#8b5cf6", bg: "rgba(139,92,246,0.1)",  trend: "Adherence" },
-        { label: "Alerts",     value: patientInfo ? `${patientInfo.activeAlertsCount} Active` : "0 Active",          detail: patientInfo?.alertDetail || "Follow-up required", icon: ShieldAlert, color: "#f59e0b", bg: "rgba(245,158,11,0.1)",  trend: "Review" },
+        { label: "Medication", value: patientInfo ? `${patientInfo.medicationAdherence}%` : "96%", detail: prescriptionList.length > 0 ? `${prescriptionList.length} active prescriptions` : "No active prescriptions", icon: Pill, color: "#8b5cf6", bg: "rgba(139,92,246,0.1)", trend: "Adherence" },
+        { label: "Alerts", value: patientInfo ? `${patientInfo.activeAlertsCount} Active` : "0 Active", detail: patientInfo?.alertDetail || "Follow-up required", icon: ShieldAlert, color: "#f59e0b", bg: "rgba(245,158,11,0.1)", trend: "Review" },
     ];
 
-    // Care team listing
-    const dynamicCareTeam = [
-        ...doctorsList.map(doc => ({
-            role: doc.specialization || "Attending Doctor",
-            name: doc.name || doc.User?.name || "Clinician",
-            initial: (doc.name || doc.User?.name || "D").charAt(0),
-            color: "#10b981"
-        })),
-        { role: "Nurse Contact",   name: "Nurse Jessica Smith",  initial: "J", color: "#3b82f6" },
-        { role: "Patient Support", name: "CareLink Help Desk",   initial: "C", color: "#8b5cf6" },
-    ];
+    // Care team listing (real doctors from API only)
+    const dynamicCareTeam = doctorsList.map(doc => ({
+        role: doc.specialization || "Attending Doctor",
+        name: doc.name || doc.User?.name || "Clinician",
+        initial: (doc.name || doc.User?.name || "D").charAt(0),
+        color: "#10b981"
+    }));
 
     return (
         <>
@@ -1882,8 +2080,8 @@ export default function PatientDashboard() {
                                                 <div className="pd-focus-list">
                                                     {carePlanList.length > 0 ? (
                                                         carePlanList.slice(0, 3).map((s) => (
-                                                            <div 
-                                                                className="pd-focus-item" 
+                                                            <div
+                                                                className="pd-focus-item"
                                                                 key={s.id}
                                                                 onClick={() => handleToggleCareStep(s.id)}
                                                                 style={{ cursor: "pointer" }}
@@ -1936,6 +2134,139 @@ export default function PatientDashboard() {
                                         </div>
                                     </div>
                                 </>
+                            )}
+
+                            {/* ── Profile ── */}
+                            {activeTab === "profile" && (
+                                <div className="pd-panel">
+                                    <div className="pd-panel-header">
+                                        <div>
+                                            <div className="pd-panel-label">Profile</div>
+                                            <div className="pd-panel-title">Personal details and visit history</div>
+                                        </div>
+                                        <div className="pd-panel-icon-wrap">
+                                            <UserRound size={18} />
+                                        </div>
+                                    </div>
+
+                                    <div className="pd-profile-grid">
+                                        <form className="pd-profile-form" onSubmit={handleProfileSave}>
+                                            <div className="pd-profile-section-title">Edit personal details</div>
+                                            <div className="pd-profile-fields">
+                                                <label className="pd-field">
+                                                    <span>Full name</span>
+                                                    <input
+                                                        className="pd-input"
+                                                        value={profileForm.name}
+                                                        onChange={(e) => handleProfileFieldChange("name", e.target.value)}
+                                                        placeholder="Your name"
+                                                    />
+                                                </label>
+                                                <label className="pd-field">
+                                                    <span>Age</span>
+                                                    <input
+                                                        className="pd-input"
+                                                        type="number"
+                                                        min="0"
+                                                        value={profileForm.age}
+                                                        onChange={(e) => handleProfileFieldChange("age", e.target.value)}
+                                                        placeholder="Age"
+                                                    />
+                                                </label>
+                                                <label className="pd-field">
+                                                    <span>Gender</span>
+                                                    <input
+                                                        className="pd-input"
+                                                        value={profileForm.gender}
+                                                        onChange={(e) => handleProfileFieldChange("gender", e.target.value)}
+                                                        placeholder="Gender"
+                                                    />
+                                                </label>
+                                                <label className="pd-field">
+                                                    <span>Blood type</span>
+                                                    <input
+                                                        className="pd-input"
+                                                        value={profileForm.bloodType}
+                                                        onChange={(e) => handleProfileFieldChange("bloodType", e.target.value)}
+                                                        placeholder="e.g. O+"
+                                                    />
+                                                </label>
+                                                <label className="pd-field">
+                                                    <span>Phone</span>
+                                                    <input
+                                                        className="pd-input"
+                                                        value={profileForm.phone}
+                                                        onChange={(e) => handleProfileFieldChange("phone", e.target.value)}
+                                                        placeholder="Contact number"
+                                                    />
+                                                </label>
+                                                <label className="pd-field pd-field-full">
+                                                    <span>Address</span>
+                                                    <input
+                                                        className="pd-input"
+                                                        value={profileForm.address}
+                                                        onChange={(e) => handleProfileFieldChange("address", e.target.value)}
+                                                        placeholder="Home address"
+                                                    />
+                                                </label>
+                                                <label className="pd-field pd-field-full">
+                                                    <span>Medical history note</span>
+                                                    <textarea
+                                                        className="pd-textarea"
+                                                        value={profileForm.medicalHistory}
+                                                        onChange={(e) => handleProfileFieldChange("medicalHistory", e.target.value)}
+                                                        placeholder="Relevant long-term conditions, past procedures, or allergies"
+                                                        rows={4}
+                                                    />
+                                                </label>
+                                            </div>
+
+                                            <div className="pd-profile-actions">
+                                                <button type="submit" className="pd-profile-save" disabled={profileSaving}>
+                                                    {profileSaving ? "Saving..." : "Save changes"}
+                                                </button>
+                                                <div className="pd-profile-note">
+                                                    Personal details update your patient record. Clinical decisions remain with the care team.
+                                                </div>
+                                            </div>
+                                        </form>
+
+                                        <div className="pd-profile-side">
+                                            <div className="pd-profile-card">
+                                                <div className="pd-profile-section-title">Recommended care route</div>
+                                                <div className="pd-route-flag">
+                                                    <span>{latestTriage?.specialistType || patientInfo?.diagnosis || "General care review"}</span>
+                                                    <span>{latestTriage?.urgencyLabel || patientInfo?.wellbeingStatus || "Stable"}</span>
+                                                </div>
+                                                <div className="pd-route-text">
+                                                    {latestTriage?.aiRecommendation || patientInfo?.healthSummary || "Your latest care summary will appear here after triage review."}
+                                                </div>
+                                            </div>
+
+                                            <div className="pd-profile-card">
+                                                <div className="pd-profile-section-title">Visit history</div>
+                                                <div className="pd-visit-list">
+                                                    {visitHistory.length > 0 ? visitHistory.map((visit, idx) => (
+                                                        <div className="pd-visit-card" key={`${visit.id || idx}`}>
+                                                            <div>
+                                                                <div className="pd-visit-title">{visit.notes || "Clinical consultation"}</div>
+                                                                <div className="pd-visit-meta">
+                                                                    {new Date(visit.appointmentDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })} · {visit.timeSlot}
+                                                                </div>
+                                                                <div className="pd-visit-meta">Dr. {visit.Doctor?.User?.name || "Attending Provider"}</div>
+                                                            </div>
+                                                            <span className={`pd-visit-status ${String(visit.status || "scheduled").toLowerCase()}`}>{visit.status || "Scheduled"}</span>
+                                                        </div>
+                                                    )) : (
+                                                        <div className="pd-empty-records" style={{ padding: "18px", textAlign: "center", color: "#065f46" }}>
+                                                            No visit history found yet.
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
                             )}
 
                             {/* ── Medications ── */}
@@ -1998,13 +2329,13 @@ export default function PatientDashboard() {
                                             <div className="pd-panel-label">Upcoming Visits</div>
                                             <div className="pd-panel-title">Your appointment schedule</div>
                                         </div>
-                                        <button 
-                                            onClick={() => setShowAptModal(true)} 
-                                            className="pd-signout-btn" 
-                                            style={{ 
-                                                background: "linear-gradient(135deg, #10b981, #059669)", 
-                                                border: "none", 
-                                                color: "#fff", 
+                                        <button
+                                            onClick={() => setShowAptModal(true)}
+                                            className="pd-signout-btn"
+                                            style={{
+                                                background: "linear-gradient(135deg, #10b981, #059669)",
+                                                border: "none",
+                                                color: "#fff",
                                                 fontWeight: 700,
                                                 padding: "10px 18px",
                                                 borderRadius: "10px",
@@ -2025,8 +2356,65 @@ export default function PatientDashboard() {
                                                 </div>
                                                 <div className="pd-apt-body">
                                                     <div className="pd-apt-type">{a.notes || "Clinical Consultation"}</div>
-                                                    <div className="pd-apt-doctor">Dr. {a.Doctor?.User?.name || "Attending Provider"}</div>
-                                                    <span className={`pd-apt-tag ${a.status.toLowerCase()}`}>{a.status}</span>
+                                                    <div className="pd-apt-doctor">
+                                                        {a.Doctor?.User?.name ? (a.Doctor.User.name.startsWith("Dr.") ? a.Doctor.User.name : `Dr. ${a.Doctor.User.name}`) : "Attending Provider"} ({a.Doctor?.specialization || "Specialist"})
+                                                    </div>
+                                                    <div style={{ display: "flex", alignItems: "center", gap: "10px", marginTop: "10px", flexWrap: "wrap" }}>
+                                                        <span className={`pd-apt-tag ${a.status.toLowerCase()}`}>{a.status}</span>
+
+                                                        {a.reportUrl && (
+                                                            <a
+                                                                href={a.reportUrl}
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                style={{
+                                                                    display: "inline-flex",
+                                                                    alignItems: "center",
+                                                                    gap: "6px",
+                                                                    fontSize: "11.5px",
+                                                                    fontWeight: 700,
+                                                                    color: "#059669",
+                                                                    background: "rgba(16,185,129,0.12)",
+                                                                    padding: "6px 14px",
+                                                                    borderRadius: "100px",
+                                                                    textDecoration: "none",
+                                                                    border: "1px solid rgba(16,185,129,0.2)"
+                                                                }}
+                                                            >
+                                                                <FileText size={13} />
+                                                                <span>View Report ({a.reportName || "File"})</span>
+                                                                <Download size={12} />
+                                                            </a>
+                                                        )}
+
+                                                        <label
+                                                            htmlFor={`apt-report-${a.id}`}
+                                                            style={{
+                                                                display: "inline-flex",
+                                                                alignItems: "center",
+                                                                gap: "6px",
+                                                                fontSize: "11.5px",
+                                                                fontWeight: 700,
+                                                                color: "#0284c7",
+                                                                background: "rgba(14,165,233,0.12)",
+                                                                padding: "6px 14px",
+                                                                borderRadius: "100px",
+                                                                cursor: "pointer",
+                                                                border: "1px solid rgba(14,165,233,0.25)",
+                                                                transition: "all 0.2s"
+                                                            }}
+                                                        >
+                                                            <Paperclip size={13} />
+                                                            <span>{a.reportUrl ? "Update / Replace Report" : "Upload Medical Report for Doctor"}</span>
+                                                            <input
+                                                                id={`apt-report-${a.id}`}
+                                                                type="file"
+                                                                accept="image/*,application/pdf"
+                                                                style={{ display: "none" }}
+                                                                onChange={(e) => handleAppointmentReportUpload(a.id, e.target.files[0])}
+                                                            />
+                                                        </label>
+                                                    </div>
                                                 </div>
                                             </div>
                                         ))}
@@ -2074,15 +2462,15 @@ export default function PatientDashboard() {
                                                         isDynamic: true
                                                     };
                                                 });
-                                            const allRecords = [...documentRecords, ...records];
+                                            const allRecords = documentRecords;
 
                                             if (allRecords.length === 0) {
                                                 return <div className="pd-empty-records">No medical documents found.</div>;
                                             }
 
                                             return allRecords.map((r, idx) => (
-                                                <div 
-                                                    className="pd-rec-card" 
+                                                <div
+                                                    className="pd-rec-card"
                                                     key={idx}
                                                     onClick={() => r.url && window.open(r.url, "_blank")}
                                                     style={{ cursor: r.url ? "pointer" : "default" }}
@@ -2097,10 +2485,10 @@ export default function PatientDashboard() {
                                                     </div>
                                                     <span className="pd-rec-tag">{r.tag}</span>
                                                     {r.url && (
-                                                        <a 
-                                                            href={r.url} 
-                                                            target="_blank" 
-                                                            rel="noopener noreferrer" 
+                                                        <a
+                                                            href={r.url}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
                                                             className="pd-rec-download"
                                                             onClick={(e) => e.stopPropagation()}
                                                             title="Download document"
@@ -2129,7 +2517,7 @@ export default function PatientDashboard() {
                                     </div>
 
                                     <div className="pd-support-grid">
-                                        <button 
+                                        <button
                                             className="pd-support-card primary"
                                             onClick={() => showToast("Connecting to Emergency Dispatch... Please dial 911 directly if you are experiencing a life-threatening event.", "error")}
                                         >
@@ -2140,7 +2528,7 @@ export default function PatientDashboard() {
                                             <div className="pd-support-desc">Call the hospital emergency number if symptoms become severe or urgent.</div>
                                         </button>
 
-                                        <button 
+                                        <button
                                             className="pd-support-card secondary"
                                             onClick={() => showToast("CareLink Patient Help Desk: Reach us via +1 (800) 555-0199 or email support@carelink.com.", "info")}
                                         >
@@ -2151,10 +2539,10 @@ export default function PatientDashboard() {
                                             <div className="pd-support-desc">Use the care team channel for appointment or record questions.</div>
                                         </button>
 
-                                        <button 
+                                        <button
                                             className="pd-support-card secondary"
-                                            onClick={() => { 
-                                                setActiveTab("overview"); 
+                                            onClick={() => {
+                                                setActiveTab("overview");
                                                 setTimeout(() => showToast("Describe your query or request in the AI Symptom & Triage Chat below to notify the care team.", "success"), 200);
                                             }}
                                         >
@@ -2165,9 +2553,9 @@ export default function PatientDashboard() {
                                             <div className="pd-support-desc">Send a message to your nurse or doctor directly through the platform.</div>
                                         </button>
 
-                                        <button 
+                                        <button
                                             className="pd-support-card secondary"
-                                            onClick={() => { 
+                                            onClick={() => {
                                                 setActiveTab("overview");
                                                 setTimeout(() => showToast("Describe your new symptoms in the AI Symptom & Triage Chat below to generate an automated medical alert.", "info"), 200);
                                             }}
@@ -2228,8 +2616,8 @@ export default function PatientDashboard() {
 
                                 <div className="pd-plan-list">
                                     {carePlanList.map((s) => (
-                                        <div 
-                                            className={`pd-plan-item ${s.done ? "done" : "todo"}`} 
+                                        <div
+                                            className={`pd-plan-item ${s.done ? "done" : "todo"}`}
                                             key={s.id}
                                             onClick={() => handleToggleCareStep(s.id)}
                                             style={{ cursor: "pointer" }}
@@ -2265,7 +2653,7 @@ export default function PatientDashboard() {
                                 <p className="pd-cta-p">
                                     Report a symptom, request a refill, or reschedule a visit — your care team is one tap away.
                                 </p>
-                                <button 
+                                <button
                                     className="pd-cta-btn"
                                     onClick={() => setActiveTab("support")}
                                 >
@@ -2320,8 +2708,12 @@ export default function PatientDashboard() {
                                                 <div className="ai-pred-card">
                                                     <div className="ai-pred-top">
                                                         <div>
-                                                            <div className="ai-pred-label">Trained disease model</div>
-                                                            <div className="ai-pred-title">Likely condition: {msg.prediction.condition}</div>
+                                                            <div className="ai-pred-label">
+                                                                {msg.prediction.documentUrl ? "Gemini 1.5 Flash • Report Summary" : "Trained Disease Model"}
+                                                            </div>
+                                                            <div className="ai-pred-title">
+                                                                {msg.prediction.documentUrl ? msg.prediction.condition : `Likely condition: ${msg.prediction.condition}`}
+                                                            </div>
                                                         </div>
                                                         <div className={`ai-pred-badge ${msg.prediction.severity.toLowerCase()}`}>
                                                             {msg.prediction.matchLabel}
@@ -2333,10 +2725,10 @@ export default function PatientDashboard() {
                                                     {msg.prediction.documentUrl && (
                                                         <div className="ai-pred-doc-attached">
                                                             <div className="ai-pred-doc-label">Uploaded Document:</div>
-                                                            <a 
-                                                                href={msg.prediction.documentUrl} 
-                                                                target="_blank" 
-                                                                rel="noopener noreferrer" 
+                                                            <a
+                                                                href={msg.prediction.documentUrl}
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
                                                                 className="ai-pred-doc-link"
                                                             >
                                                                 <FileText size={14} />
@@ -2350,31 +2742,31 @@ export default function PatientDashboard() {
                                                         <div className="ai-pred-record">
                                                             <div className="ai-pred-record-head">Disease record</div>
                                                             <div className="ai-pred-record-grid">
-                                                                 <div>
-                                                                     <div className="ai-pred-record-label">Record type</div>
-                                                                     <div className="ai-pred-record-value">{msg.prediction.record.type}</div>
-                                                                 </div>
-                                                                 <div>
-                                                                     <div className="ai-pred-record-label">Record label</div>
-                                                                     <div className="ai-pred-record-value">{msg.prediction.record.label}</div>
-                                                                 </div>
-                                                             </div>
-                                                             <div className="ai-pred-record-subtitle">Common symptoms</div>
-                                                             <div className="ai-pred-chip-row">
-                                                                 {msg.prediction.record.symptoms.map((item) => (
-                                                                     <span className="ai-pred-chip" key={item}>{item}</span>
-                                                                 ))}
-                                                             </div>
-                                                             <div className="ai-pred-record-subtitle">Precautions</div>
-                                                             <div className="ai-pred-chip-row">
-                                                                 {msg.prediction.record.precautions.map((item) => (
-                                                                     <span className="ai-pred-chip" key={item}>{item}</span>
-                                                                 ))}
-                                                             </div>
-                                                         </div>
+                                                                <div>
+                                                                    <div className="ai-pred-record-label">Record type</div>
+                                                                    <div className="ai-pred-record-value">{msg.prediction.record.type}</div>
+                                                                </div>
+                                                                <div>
+                                                                    <div className="ai-pred-record-label">Record label</div>
+                                                                    <div className="ai-pred-record-value">{msg.prediction.record.label}</div>
+                                                                </div>
+                                                            </div>
+                                                            <div className="ai-pred-record-subtitle">Common symptoms</div>
+                                                            <div className="ai-pred-chip-row">
+                                                                {msg.prediction.record.symptoms.map((item) => (
+                                                                    <span className="ai-pred-chip" key={item}>{item}</span>
+                                                                ))}
+                                                            </div>
+                                                            <div className="ai-pred-record-subtitle">Precautions</div>
+                                                            <div className="ai-pred-chip-row">
+                                                                {msg.prediction.record.precautions.map((item) => (
+                                                                    <span className="ai-pred-chip" key={item}>{item}</span>
+                                                                ))}
+                                                            </div>
+                                                        </div>
                                                     )}
 
-                                                    {!!msg.prediction.matchedSymptoms.length && (
+                                                    {!!msg.prediction.matchedSymptoms?.length && (
                                                         <div className="ai-pred-section">
                                                             <div className="ai-pred-section-title">Matched symptoms</div>
                                                             <div className="ai-pred-chip-row">
@@ -2403,6 +2795,135 @@ export default function PatientDashboard() {
                                                             </ul>
                                                         </div>
                                                     </div>
+
+                                                    {/* ── Suggested Doctors & Direct Appointment Booking ── */}
+                                                    {(msg.prediction.recommendedDoctors?.length > 0 || msg.prediction.specialistType) && (
+                                                        <div className="ai-pred-doctors-section" style={{
+                                                            marginTop: "16px",
+                                                            padding: "16px",
+                                                            background: "linear-gradient(135deg, rgba(236,253,245,0.95), rgba(255,255,255,0.98))",
+                                                            border: "1.5px solid rgba(16,185,129,0.25)",
+                                                            borderRadius: "16px",
+                                                            boxShadow: "0 4px 15px rgba(16,185,129,0.08)"
+                                                        }}>
+                                                            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "12px" }}>
+                                                                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                                                                    <Stethoscope size={16} style={{ color: "#059669" }} />
+                                                                    <span style={{ fontSize: "12px", fontWeight: 800, color: "#064e3b", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                                                                        Suggested Specialist Doctor
+                                                                    </span>
+                                                                </div>
+                                                                <span style={{ fontSize: "11px", fontWeight: 700, padding: "3px 10px", borderRadius: "100px", background: "rgba(16,185,129,0.12)", color: "#059669" }}>
+                                                                    {msg.prediction.specialistType || "Specialist"}
+                                                                </span>
+                                                            </div>
+
+                                                            {msg.prediction.recommendedDoctors?.length > 0 ? (
+                                                                <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                                                                    {msg.prediction.recommendedDoctors.map((doc) => (
+                                                                        <div key={doc.id} style={{
+                                                                            display: "flex",
+                                                                            alignItems: "center",
+                                                                            justifyContent: "space-between",
+                                                                            flexWrap: "wrap",
+                                                                            gap: "12px",
+                                                                            padding: "14px",
+                                                                            background: "#ffffff",
+                                                                            border: "1px solid rgba(16,185,129,0.2)",
+                                                                            borderRadius: "14px"
+                                                                        }}>
+                                                                            <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                                                                                <div style={{
+                                                                                    width: "40px",
+                                                                                    height: "40px",
+                                                                                    borderRadius: "12px",
+                                                                                    background: "linear-gradient(135deg, #10b981, #059669)",
+                                                                                    color: "#ffffff",
+                                                                                    fontWeight: 800,
+                                                                                    fontSize: "16px",
+                                                                                    display: "flex",
+                                                                                    alignItems: "center",
+                                                                                    justifyContent: "center"
+                                                                                }}>
+                                                                                    {doc.name ? doc.name.replace(/^Dr\.\s*/i, '').charAt(0) : "D"}
+                                                                                </div>
+                                                                                <div>
+                                                                                    <div style={{ fontSize: "14px", fontWeight: 700, color: "#022c22" }}>
+                                                                                        {doc.name.startsWith("Dr.") ? doc.name : `Dr. ${doc.name}`}
+                                                                                    </div>
+                                                                                    <div style={{ fontSize: "12px", color: "#059669", fontWeight: 600 }}>
+                                                                                        {doc.specialization || msg.prediction.specialistType}
+                                                                                    </div>
+                                                                                    <div style={{ fontSize: "11px", color: "#64748b", marginTop: "2px" }}>
+                                                                                        {doc.licenseNumber ? `License: ${doc.licenseNumber} · ` : ""}{doc.availability || "Available for Consultation"}
+                                                                                    </div>
+                                                                                </div>
+                                                                            </div>
+
+                                                                            <button
+                                                                                onClick={() => {
+                                                                                    setAptDoctorId(doc.id);
+                                                                                    setAptNotes(`AI Prediction Follow-up: ${msg.prediction.condition} (${doc.specialization || msg.prediction.specialistType})`);
+                                                                                    setShowAptModal(true);
+                                                                                }}
+                                                                                style={{
+                                                                                    display: "inline-flex",
+                                                                                    alignItems: "center",
+                                                                                    gap: "8px",
+                                                                                    padding: "10px 16px",
+                                                                                    background: "linear-gradient(135deg, #10b981, #059669)",
+                                                                                    border: "none",
+                                                                                    borderRadius: "10px",
+                                                                                    color: "#ffffff",
+                                                                                    fontSize: "12.5px",
+                                                                                    fontWeight: 700,
+                                                                                    cursor: "pointer",
+                                                                                    boxShadow: "0 4px 12px rgba(16,185,129,0.25)",
+                                                                                    transition: "all 0.2s ease"
+                                                                                }}
+                                                                            >
+                                                                                <Calendar size={14} />
+                                                                                <span>Make Appointment</span>
+                                                                            </button>
+                                                                        </div>
+                                                                    ))}
+                                                                </div>
+                                                            ) : (
+                                                                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", padding: "12px 14px", background: "#ffffff", borderRadius: "12px", border: "1px solid rgba(16,185,129,0.15)" }}>
+                                                                    <div>
+                                                                        <div style={{ fontSize: "13px", fontWeight: 700, color: "#022c22" }}>
+                                                                            Consult {msg.prediction.specialistType || "a Specialist"}
+                                                                        </div>
+                                                                        <div style={{ fontSize: "11.5px", color: "#059669" }}>
+                                                                            Recommended care path for {msg.prediction.condition}
+                                                                        </div>
+                                                                    </div>
+                                                                    <button
+                                                                        onClick={() => {
+                                                                            setAptNotes(`AI Prediction Follow-up: ${msg.prediction.condition} (${msg.prediction.specialistType})`);
+                                                                            setShowAptModal(true);
+                                                                        }}
+                                                                        style={{
+                                                                            display: "inline-flex",
+                                                                            alignItems: "center",
+                                                                            gap: "6px",
+                                                                            padding: "9px 14px",
+                                                                            background: "linear-gradient(135deg, #10b981, #059669)",
+                                                                            border: "none",
+                                                                            borderRadius: "10px",
+                                                                            color: "#ffffff",
+                                                                            fontSize: "12px",
+                                                                            fontWeight: 700,
+                                                                            cursor: "pointer"
+                                                                        }}
+                                                                    >
+                                                                        <Calendar size={13} />
+                                                                        <span>Make Appointment</span>
+                                                                    </button>
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    )}
 
                                                     {!!msg.prediction.alternatives.length && (
                                                         <div className="ai-pred-alt">
@@ -2469,7 +2990,7 @@ export default function PatientDashboard() {
                                                 <span className="ai-file-preview-name">{selectedFile.name.slice(0, 15)}...</span>
                                             </div>
                                         )}
-                                        <button 
+                                        <button
                                             className="ai-file-preview-remove"
                                             onClick={() => { setSelectedFile(null); setFilePreview(null); }}
                                             title="Remove attachment"
@@ -2528,7 +3049,7 @@ export default function PatientDashboard() {
                                 <div className="ai-collapsed-file-badge">
                                     <FileText size={12} />
                                     <span className="ai-collapsed-file-name">{selectedFile.name}</span>
-                                    <button 
+                                    <button
                                         className="ai-collapsed-file-remove"
                                         onClick={() => { setSelectedFile(null); setFilePreview(null); }}
                                         title="Remove file"
@@ -2586,33 +3107,35 @@ export default function PatientDashboard() {
                         <form onSubmit={handleBookAppointment} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
                             <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
                                 <label style={{ fontSize: "12px", fontWeight: 600, color: "#059669" }}>Select Speciality / Doctor</label>
-                                <select 
-                                    required 
-                                    value={aptDoctorId} 
+                                <select
+                                    required
+                                    value={aptDoctorId}
                                     onChange={(e) => setAptDoctorId(e.target.value)}
                                     style={{ padding: "12px", border: "1.5px solid rgba(16,185,129,0.2)", borderRadius: "12px", outline: "none", fontSize: "14px", color: "#022c22" }}
                                 >
                                     <option value="">-- Choose Attending Doctor --</option>
                                     {doctorsList.map(doc => (
-                                        <option key={doc.id} value={doc.id}>Dr. {doc.name} ({doc.specialization || "General Medicine"})</option>
+                                        <option key={doc.id} value={doc.id}>
+                                            {doc.name?.startsWith("Dr.") ? doc.name : `Dr. ${doc.name}`} ({doc.specialization || "General Medicine"})
+                                        </option>
                                     ))}
                                 </select>
                             </div>
                             <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
                                 <label style={{ fontSize: "12px", fontWeight: 600, color: "#059669" }}>Date of Visit</label>
-                                <input 
-                                    type="date" 
-                                    required 
-                                    value={aptDate} 
+                                <input
+                                    type="date"
+                                    required
+                                    value={aptDate}
                                     onChange={(e) => setAptDate(e.target.value)}
                                     style={{ padding: "12px", border: "1.5px solid rgba(16,185,129,0.2)", borderRadius: "12px", outline: "none", fontSize: "14px", color: "#022c22" }}
                                 />
                             </div>
                             <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
                                 <label style={{ fontSize: "12px", fontWeight: 600, color: "#059669" }}>Time Slot</label>
-                                <select 
-                                    required 
-                                    value={aptTimeSlot} 
+                                <select
+                                    required
+                                    value={aptTimeSlot}
                                     onChange={(e) => setAptTimeSlot(e.target.value)}
                                     style={{ padding: "12px", border: "1.5px solid rgba(16,185,129,0.2)", borderRadius: "12px", outline: "none", fontSize: "14px", color: "#022c22" }}
                                 >
@@ -2625,19 +3148,31 @@ export default function PatientDashboard() {
                             </div>
                             <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
                                 <label style={{ fontSize: "12px", fontWeight: 600, color: "#059669" }}>Notes for Clinician</label>
-                                <textarea 
-                                    rows="3" 
-                                    value={aptNotes} 
+                                <textarea
+                                    rows="3"
+                                    value={aptNotes}
                                     onChange={(e) => setAptNotes(e.target.value)}
                                     placeholder="Brief reason for consultation..."
                                     style={{ padding: "12px", border: "1.5px solid rgba(16,185,129,0.2)", borderRadius: "12px", outline: "none", fontSize: "14px", resize: "none", color: "#022c22" }}
                                 />
                             </div>
-                            <button 
-                                type="submit" 
-                                style={{ padding: "14px", background: "linear-gradient(135deg, #10b981, #059669)", border: "none", borderRadius: "12px", color: "#fff", fontWeight: 700, cursor: "pointer", marginTop: "10px", transition: "all 0.2s" }}
+                            <button
+                                type="submit"
+                                disabled={aptSubmitting}
+                                style={{
+                                    padding: "14px",
+                                    background: aptSubmitting ? "#94a3b8" : "linear-gradient(135deg, #10b981, #059669)",
+                                    border: "none",
+                                    borderRadius: "12px",
+                                    color: "#fff",
+                                    fontWeight: 700,
+                                    cursor: aptSubmitting ? "not-allowed" : "pointer",
+                                    marginTop: "10px",
+                                    transition: "all 0.2s",
+                                    boxShadow: "0 4px 12px rgba(16,185,129,0.25)"
+                                }}
                             >
-                                Confirm Appointment
+                                {aptSubmitting ? "Confirming Appointment..." : "Confirm Appointment"}
                             </button>
                         </form>
                     </div>
@@ -2663,16 +3198,16 @@ export default function PatientDashboard() {
                     gap: "12px"
                 }}>
                     <span>{toast.message}</span>
-                    <button 
-                        onClick={() => setToast(null)} 
-                        style={{ 
-                            background: "none", 
-                            border: "none", 
-                            color: "inherit", 
-                            cursor: "pointer", 
+                    <button
+                        onClick={() => setToast(null)}
+                        style={{
+                            background: "none",
+                            border: "none",
+                            color: "inherit",
+                            cursor: "pointer",
                             fontWeight: "800",
                             fontSize: "14px",
-                            marginLeft: "8px" 
+                            marginLeft: "8px"
                         }}
                     >
                         ✕

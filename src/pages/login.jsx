@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../services/api";
-import { Mail, Lock, Eye, EyeOff, Activity, AlertCircle, ArrowRight, HeartPulse, Shield, Users, UserRound, Stethoscope } from "lucide-react";
+import { Mail, Lock, Eye, EyeOff, Activity, AlertCircle, ArrowRight, HeartPulse, Shield, Users, UserRound, Stethoscope, FileText, Upload, CheckCircle2, FileCheck } from "lucide-react";
 
 const features = [
     { icon: HeartPulse, label: "Real-time health monitoring" },
@@ -24,6 +24,17 @@ export default function Login() {
     const [error, setError] = useState("");
     const [focused, setFocused] = useState("");
 
+    // Doctor & Nurse credential states
+    const [specialization, setSpecialization] = useState("General Physician");
+    const [department, setDepartment] = useState("General Ward");
+    const [licenseNumber, setLicenseNumber] = useState("");
+    const [nicFrontFile, setNicFrontFile] = useState(null);
+    const [nicBackFile, setNicBackFile] = useState(null);
+    const [medicalLicenseFile, setMedicalLicenseFile] = useState(null);
+    const [nursingLicenseFile, setNursingLicenseFile] = useState(null);
+    const [cvFile, setCvFile] = useState(null);
+    const [registerSuccessMessage, setRegisterSuccessMessage] = useState("");
+
     // Prevent authenticated users from visiting the login screen
     useEffect(() => {
         const token = localStorage.getItem("token");
@@ -35,13 +46,14 @@ export default function Login() {
                     navigate("/dashboard/patient", { replace: true });
                 } else if (user.role === "doctor") {
                     navigate("/dashboard/doctor", { replace: true });
+                } else if (user.role === "nurse") {
+                    navigate("/dashboard/nurse", { replace: true });
                 } else if (user.role === "admin") {
                     navigate("/dashboard/admin", { replace: true });
                 } else {
                     navigate("/dashboard", { replace: true });
                 }
             } catch (e) {
-                // Clear corrupted data
                 localStorage.removeItem("token");
                 localStorage.removeItem("user");
             }
@@ -60,11 +72,12 @@ export default function Login() {
                 localStorage.setItem("user", JSON.stringify(data.user));
                 localStorage.setItem("token", data.token);
 
-                // Redirect based on role with browser history replacement
                 if (data.user.role === "patient") {
                     navigate("/dashboard/patient", { replace: true });
                 } else if (data.user.role === "doctor") {
                     navigate("/dashboard/doctor", { replace: true });
+                } else if (data.user.role === "nurse") {
+                    navigate("/dashboard/nurse", { replace: true });
                 } else if (data.user.role === "admin") {
                     navigate("/dashboard/admin", { replace: true });
                 } else {
@@ -84,8 +97,8 @@ export default function Login() {
         e.preventDefault();
         setLoading(true);
         setError("");
+        setRegisterSuccessMessage("");
 
-        // Frontend validations
         if (!name.trim()) {
             setError("Full name is required.");
             setLoading(false);
@@ -102,12 +115,114 @@ export default function Login() {
             return;
         }
 
+        if (role === "doctor") {
+            if (!nicFrontFile || !nicBackFile) {
+                setError("Please upload both NIC Front and NIC Back documents.");
+                setLoading(false);
+                return;
+            }
+            if (!medicalLicenseFile) {
+                setError("Please upload your Medical License PDF document.");
+                setLoading(false);
+                return;
+            }
+            if (medicalLicenseFile.type !== "application/pdf" && !medicalLicenseFile.name.toLowerCase().endsWith(".pdf")) {
+                setError("Medical License must be a PDF document (.pdf format).");
+                setLoading(false);
+                return;
+            }
+
+            try {
+                const formData = new FormData();
+                formData.append("name", name.trim());
+                formData.append("email", email.trim());
+                formData.append("password", password);
+                formData.append("specialization", specialization);
+                formData.append("licenseNumber", licenseNumber || `LIC-${Math.floor(100000 + Math.random() * 900000)}`);
+                formData.append("nicFront", nicFrontFile);
+                formData.append("nicBack", nicBackFile);
+                formData.append("medicalLicense", medicalLicenseFile);
+
+                const res = await api.post("/auth/register-doctor", formData, {
+                    headers: { "Content-Type": "multipart/form-data" }
+                });
+
+                if (res.data?.success) {
+                    setRegisterSuccessMessage("Doctor registration request submitted! Your account is under review by the Administrator.");
+                    setIsSignUp(false);
+                    setPassword("");
+                    setConfirmPassword("");
+                } else {
+                    setError(res.data?.message || "Doctor registration failed.");
+                }
+            } catch (err) {
+                setError(err.response?.data?.message || "Doctor registration failed.");
+            } finally {
+                setLoading(false);
+            }
+            return;
+        }
+
+        if (role === "nurse") {
+            if (!nicFrontFile || !nicBackFile) {
+                setError("Please upload both NIC Front and NIC Back documents.");
+                setLoading(false);
+                return;
+            }
+            if (!nursingLicenseFile) {
+                setError("Please upload your Nursing License PDF document.");
+                setLoading(false);
+                return;
+            }
+            if (nursingLicenseFile.type !== "application/pdf" && !nursingLicenseFile.name.toLowerCase().endsWith(".pdf")) {
+                setError("Nursing License must be a PDF document (.pdf format).");
+                setLoading(false);
+                return;
+            }
+            if (!cvFile) {
+                setError("Please upload your Nurse CV / Resume document.");
+                setLoading(false);
+                return;
+            }
+
+            try {
+                const formData = new FormData();
+                formData.append("name", name.trim());
+                formData.append("email", email.trim());
+                formData.append("password", password);
+                formData.append("department", department);
+                formData.append("licenseNumber", licenseNumber || `NUR-${Math.floor(100000 + Math.random() * 900000)}`);
+                formData.append("nicFront", nicFrontFile);
+                formData.append("nicBack", nicBackFile);
+                formData.append("nursingLicense", nursingLicenseFile);
+                formData.append("cvDocument", cvFile);
+
+                const res = await api.post("/auth/register-nurse", formData, {
+                    headers: { "Content-Type": "multipart/form-data" }
+                });
+
+                if (res.data?.success) {
+                    setRegisterSuccessMessage("Nurse registration request submitted! Your credentials and CV are under review by Administrator.");
+                    setIsSignUp(false);
+                    setPassword("");
+                    setConfirmPassword("");
+                } else {
+                    setError(res.data?.message || "Nurse registration failed.");
+                }
+            } catch (err) {
+                setError(err.response?.data?.message || "Nurse registration failed.");
+            } finally {
+                setLoading(false);
+            }
+            return;
+        }
+
         try {
             const res = await api.post("/auth/register", {
                 name,
                 email,
                 password,
-                role,
+                role: "patient",
                 additionalInfo: {}
             });
             const data = res.data;
@@ -117,8 +232,6 @@ export default function Login() {
 
                 if (data.user.role === "patient") {
                     navigate("/dashboard/patient", { replace: true });
-                } else if (data.user.role === "doctor") {
-                    navigate("/dashboard/doctor", { replace: true });
                 } else {
                     navigate("/dashboard", { replace: true });
                 }
@@ -694,6 +807,14 @@ export default function Login() {
                             </div>
                         )}
 
+                        {/* Registration Success notification */}
+                        {registerSuccessMessage && (
+                            <div style={{ display: "flex", alignItems: "center", gap: "10px", background: "rgba(16,185,129,0.12)", border: "1px solid rgba(16,185,129,0.3)", borderRadius: "14px", padding: "12px 16px", color: "#065f46", fontSize: "13.5px", marginBottom: "20px" }}>
+                                <CheckCircle2 size={20} style={{ flexShrink: 0, color: "#10b981" }} />
+                                <span>{registerSuccessMessage}</span>
+                            </div>
+                        )}
+
                         <form onSubmit={isSignUp ? handleRegister : handleLogin} className="form">
 
                             {/* Full Name (Sign Up only) */}
@@ -842,11 +963,218 @@ export default function Login() {
                                                 <div className="role-card-desc">Providing clinical care</div>
                                             </div>
                                         </div>
+                                        <div
+                                            className={`role-card${role === "nurse" ? " selected" : ""}`}
+                                            onClick={() => setRole("nurse")}
+                                        >
+                                            <div className="role-card-icon">
+                                                <HeartPulse size={16} />
+                                            </div>
+                                            <div className="role-card-text">
+                                                <div className="role-card-title">Nurse</div>
+                                                <div className="role-card-desc">Patient care & vitals</div>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                             )}
 
-                            {/* Extras (Remember me / Forgot password - Login only) */}
+                            {/* Nurse Credential & CV Verification Upload Section (Sign Up only) */}
+                            {isSignUp && role === "nurse" && (
+                                <div style={{ display: "flex", flexDirection: "column", gap: "12px", background: "rgba(59,130,246,0.06)", padding: "16px", borderRadius: "16px", border: "1px solid rgba(59,130,246,0.2)" }}>
+                                    <div style={{ fontSize: "11px", fontWeight: 700, color: "#2563eb", textTransform: "uppercase", letterSpacing: "0.15em" }}>
+                                        Nurse Credentials & CV Upload
+                                    </div>
+
+                                    <div className="field">
+                                        <label className="field-label">Assigned Department / Ward</label>
+                                        <select
+                                            value={department}
+                                            onChange={(e) => setDepartment(e.target.value)}
+                                            style={{ padding: "10px", borderRadius: "10px", border: "1px solid rgba(59,130,246,0.2)", fontSize: "13px", outline: "none", color: "#022c22" }}
+                                        >
+                                            <option value="General Ward">General Ward</option>
+                                            <option value="ICU (Intensive Care)">ICU (Intensive Care)</option>
+                                            <option value="Emergency Care">Emergency Care</option>
+                                            <option value="Pediatrics">Pediatrics</option>
+                                            <option value="Surgical Unit">Surgical Unit</option>
+                                        </select>
+                                    </div>
+
+                                    <div className="field">
+                                        <label className="field-label">Nursing License Number</label>
+                                        <input
+                                            type="text"
+                                            placeholder="e.g. SLNC-58291"
+                                            value={licenseNumber}
+                                            onChange={(e) => setLicenseNumber(e.target.value)}
+                                            style={{ padding: "10px", borderRadius: "10px", border: "1px solid rgba(59,130,246,0.2)", fontSize: "13px", outline: "none", color: "#022c22" }}
+                                        />
+                                    </div>
+
+                                    <div className="field">
+                                        <label className="field-label" style={{ display: "flex", justifyContent: "space-between" }}>
+                                            <span>NIC Front Document *</span>
+                                            {nicFrontFile && <span style={{ color: "#2563eb", textTransform: "none" }}>✓ {nicFrontFile.name}</span>}
+                                        </label>
+                                        <input
+                                            type="file"
+                                            required
+                                            accept="image/*,application/pdf"
+                                            onChange={(e) => setNicFrontFile(e.target.files[0])}
+                                            style={{ fontSize: "12px", color: "#475569" }}
+                                        />
+                                    </div>
+
+                                    <div className="field">
+                                        <label className="field-label" style={{ display: "flex", justifyContent: "space-between" }}>
+                                            <span>NIC Back Document *</span>
+                                            {nicBackFile && <span style={{ color: "#2563eb", textTransform: "none" }}>✓ {nicBackFile.name}</span>}
+                                        </label>
+                                        <input
+                                            type="file"
+                                            required
+                                            accept="image/*,application/pdf"
+                                            onChange={(e) => setNicBackFile(e.target.files[0])}
+                                            style={{ fontSize: "12px", color: "#475569" }}
+                                        />
+                                    </div>
+
+                                    <div className="field" style={{ background: "rgba(255,255,255,0.7)", padding: "10px", borderRadius: "12px", border: "1px dashed #2563eb" }}>
+                                        <label className="field-label" style={{ display: "flex", justifyContent: "space-between", color: "#1d4ed8" }}>
+                                            <span>Nursing License (PDF Only) *</span>
+                                            {nursingLicenseFile && <span style={{ color: "#2563eb", textTransform: "none" }}>📕 {nursingLicenseFile.name}</span>}
+                                        </label>
+                                        <input
+                                            type="file"
+                                            required
+                                            accept="application/pdf"
+                                            onChange={(e) => {
+                                                const f = e.target.files[0];
+                                                if (f && f.type !== "application/pdf" && !f.name.toLowerCase().endsWith(".pdf")) {
+                                                    setError("Nursing License must be a PDF file (.pdf format).");
+                                                    setNursingLicenseFile(null);
+                                                } else {
+                                                    setError("");
+                                                    setNursingLicenseFile(f);
+                                                }
+                                            }}
+                                            style={{ fontSize: "12px", color: "#1d4ed8", marginTop: "4px" }}
+                                        />
+                                    </div>
+
+                                    <div className="field" style={{ background: "rgba(255,255,255,0.7)", padding: "10px", borderRadius: "12px", border: "1px dashed #2563eb" }}>
+                                        <label className="field-label" style={{ display: "flex", justifyContent: "space-between", color: "#1d4ed8" }}>
+                                            <span>Nurse Curriculum Vitae (CV / Resume) *</span>
+                                            {cvFile && <span style={{ color: "#2563eb", textTransform: "none" }}>📄 {cvFile.name}</span>}
+                                        </label>
+                                        <input
+                                            type="file"
+                                            required
+                                            accept="application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                                            onChange={(e) => setCvFile(e.target.files[0])}
+                                            style={{ fontSize: "12px", color: "#1d4ed8", marginTop: "4px" }}
+                                        />
+                                        <span style={{ fontSize: "10px", color: "#2563eb", fontStyle: "italic", marginTop: "2px" }}>
+                                            Upload professional resume/CV (.pdf or .doc format).
+                                        </span>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Doctor Credential Verification Upload Section (Sign Up only) */}
+                            {isSignUp && role === "doctor" && (
+                                <div style={{ display: "flex", flexDirection: "column", gap: "12px", background: "rgba(16,185,129,0.06)", padding: "16px", borderRadius: "16px", border: "1px solid rgba(16,185,129,0.2)" }}>
+                                    <div style={{ fontSize: "11px", fontWeight: 700, color: "#059669", textTransform: "uppercase", letterSpacing: "0.15em" }}>
+                                        Clinician Verification Credentials
+                                    </div>
+
+                                    <div className="field">
+                                        <label className="field-label">Medical Specialization</label>
+                                        <select
+                                            value={specialization}
+                                            onChange={(e) => setSpecialization(e.target.value)}
+                                            style={{ padding: "10px", borderRadius: "10px", border: "1px solid rgba(16,185,129,0.2)", fontSize: "13px", outline: "none", color: "#022c22" }}
+                                        >
+                                            <option value="General Physician">General Physician</option>
+                                            <option value="Cardiologist">Cardiologist</option>
+                                            <option value="Neurologist">Neurologist</option>
+                                            <option value="Pulmonologist">Pulmonologist</option>
+                                            <option value="Infectious Disease Specialist">Infectious Disease Specialist</option>
+                                            <option value="Dermatologist">Dermatologist</option>
+                                            <option value="Endocrinologist">Endocrinologist</option>
+                                            <option value="Gastroenterologist">Gastroenterologist</option>
+                                        </select>
+                                    </div>
+
+                                    <div className="field">
+                                        <label className="field-label">License Number</label>
+                                        <input
+                                            type="text"
+                                            placeholder="e.g. SLMC-94820"
+                                            value={licenseNumber}
+                                            onChange={(e) => setLicenseNumber(e.target.value)}
+                                            style={{ padding: "10px", borderRadius: "10px", border: "1px solid rgba(16,185,129,0.2)", fontSize: "13px", outline: "none", color: "#022c22" }}
+                                        />
+                                    </div>
+
+                                    <div className="field">
+                                        <label className="field-label" style={{ display: "flex", justifyContent: "space-between" }}>
+                                            <span>NIC Front Document *</span>
+                                            {nicFrontFile && <span style={{ color: "#059669", textTransform: "none" }}>✓ {nicFrontFile.name}</span>}
+                                        </label>
+                                        <input
+                                            type="file"
+                                            required
+                                            accept="image/*,application/pdf"
+                                            onChange={(e) => setNicFrontFile(e.target.files[0])}
+                                            style={{ fontSize: "12px", color: "#475569" }}
+                                        />
+                                    </div>
+
+                                    <div className="field">
+                                        <label className="field-label" style={{ display: "flex", justifyContent: "space-between" }}>
+                                            <span>NIC Back Document *</span>
+                                            {nicBackFile && <span style={{ color: "#059669", textTransform: "none" }}>✓ {nicBackFile.name}</span>}
+                                        </label>
+                                        <input
+                                            type="file"
+                                            required
+                                            accept="image/*,application/pdf"
+                                            onChange={(e) => setNicBackFile(e.target.files[0])}
+                                            style={{ fontSize: "12px", color: "#475569" }}
+                                        />
+                                    </div>
+
+                                    <div className="field" style={{ background: "rgba(255,255,255,0.7)", padding: "10px", borderRadius: "12px", border: "1px dashed #059669" }}>
+                                        <label className="field-label" style={{ display: "flex", justifyContent: "space-between", color: "#047857" }}>
+                                            <span>Medical License (PDF Only) *</span>
+                                            {medicalLicenseFile && <span style={{ color: "#059669", textTransform: "none" }}>📄 {medicalLicenseFile.name}</span>}
+                                        </label>
+                                        <input
+                                            type="file"
+                                            required
+                                            accept="application/pdf"
+                                            onChange={(e) => {
+                                                const f = e.target.files[0];
+                                                if (f && f.type !== "application/pdf" && !f.name.toLowerCase().endsWith(".pdf")) {
+                                                    setError("Medical License must be a PDF file (.pdf format).");
+                                                    setMedicalLicenseFile(null);
+                                                } else {
+                                                    setError("");
+                                                    setMedicalLicenseFile(f);
+                                                }
+                                            }}
+                                            style={{ fontSize: "12px", color: "#047857", marginTop: "4px" }}
+                                        />
+                                        <span style={{ fontSize: "10px", color: "#059669", fontStyle: "italic", marginTop: "2px" }}>
+                                            Upload official clinical medical license (.pdf document only).
+                                        </span>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Extras (Remember me - Login only) */}
                             {!isSignUp && (
                                 <div className="extras">
                                     <label className="remember">
@@ -857,7 +1185,6 @@ export default function Login() {
                                         />
                                         Remember me
                                     </label>
-                                    <a href="#forgot" className="forgot">Forgot password?</a>
                                 </div>
                             )}
 

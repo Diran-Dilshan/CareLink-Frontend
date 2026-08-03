@@ -4,6 +4,7 @@ import Login from "./pages/login";
 import PatientDashboard from "./pages/patient-dashboard";
 import DoctorDashboard from "./pages/doctor-dashboard";
 import AdminDashboard from "./pages/admin-dashboard";
+import NurseDashboard from "./pages/nurse-dashboard";
 import api from "./services/api";
 
 // Route guard component to enforce authentication and authorization role rules by verifying with the backend
@@ -62,6 +63,7 @@ function ProtectedRoute({ children, allowedRoles }) {
     // Dynamic routing to their correct dashboard
     if (userRole === "patient") return <Navigate to="/dashboard/patient" replace />;
     if (userRole === "doctor") return <Navigate to="/dashboard/doctor" replace />;
+    if (userRole === "nurse") return <Navigate to="/dashboard/nurse" replace />;
     if (userRole === "admin") return <Navigate to="/dashboard/admin" replace />;
     return <Navigate to="/login" replace />;
   }
@@ -81,6 +83,8 @@ function DashboardRedirect() {
       return <Navigate to="/dashboard/patient" replace />;
     } else if (user.role === "doctor") {
       return <Navigate to="/dashboard/doctor" replace />;
+    } else if (user.role === "nurse") {
+      return <Navigate to="/dashboard/nurse" replace />;
     } else if (user.role === "admin") {
       return <Navigate to="/dashboard/admin" replace />;
     }
@@ -107,6 +111,11 @@ export default function App() {
         <Route path="/dashboard/doctor" element={
           <ProtectedRoute allowedRoles={["doctor"]}>
             <DoctorDashboard />
+          </ProtectedRoute>
+        } />
+        <Route path="/dashboard/nurse" element={
+          <ProtectedRoute allowedRoles={["nurse"]}>
+            <NurseDashboard />
           </ProtectedRoute>
         } />
         <Route path="/dashboard/admin" element={
