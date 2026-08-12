@@ -31,17 +31,17 @@ import {
     Send,
     Loader2,
     Paperclip,
+    UploadCloud,
 } from "lucide-react";
 
 /* ─── Data ────────────────────────────────────────────────────────────── */
 
 const dashboardTabs = [
     { id: "overview", label: "Overview", icon: Activity },
-    { id: "profile", label: "Profile", icon: UserRound },
     { id: "medications", label: "Medications", icon: Pill },
     { id: "appointments", label: "Appointments", icon: CalendarClock },
     { id: "records", label: "Records", icon: FileText },
-    { id: "support", label: "Support", icon: PhoneCall },
+    { id: "profile", label: "Profile", icon: UserRound },
 ];
 
 const diseaseProfiles = [
@@ -310,12 +310,12 @@ const css = `
 .pd-hero {
     margin-top: 28px;
     border-radius: 28px;
-    background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 50%, rgba(255,255,255,0.9) 100%);
-    border: 1px solid rgba(16,185,129,0.2);
+    background: linear-gradient(135deg, #064e3b 0%, #047857 60%, #0d9488 100%);
+    border: 1px solid rgba(16,185,129,0.25);
     padding: 36px 40px;
     position: relative;
     overflow: hidden;
-    box-shadow: 0 1px 0 rgba(6,95,70,0.05), 0 16px 40px rgba(16,185,129,0.06);
+    box-shadow: 0 12px 36px rgba(6,78,59,0.25);
     animation: pdEntrance 0.5s cubic-bezier(0.22,1,0.36,1) both;
 }
 @keyframes pdEntrance {
@@ -327,7 +327,7 @@ const css = `
     top: -60px; right: -60px;
     width: 260px; height: 260px;
     border-radius: 50%;
-    background: radial-gradient(circle, rgba(16,185,129,0.2) 0%, transparent 70%);
+    background: radial-gradient(circle, rgba(52,211,153,0.2) 0%, transparent 70%);
     filter: blur(40px);
 }
 .pd-hero-deco2 {
@@ -335,7 +335,7 @@ const css = `
     bottom: -40px; left: 40%;
     width: 180px; height: 180px;
     border-radius: 50%;
-    background: radial-gradient(circle, rgba(59,130,246,0.12) 0%, transparent 70%);
+    background: radial-gradient(circle, rgba(16,185,129,0.15) 0%, transparent 70%);
     filter: blur(30px);
 }
 
@@ -352,27 +352,27 @@ const css = `
 .pd-hero-left {}
 .pd-user-pill {
     display: inline-flex; align-items: center; gap: 8px;
-    background: rgba(255,255,255,0.75);
-    border: 1px solid rgba(16,185,129,0.25);
+    background: rgba(255,255,255,0.15);
+    border: 1px solid rgba(255,255,255,0.28);
     border-radius: 100px;
     padding: 6px 14px;
     font-size: 11.5px; font-weight: 600;
     text-transform: uppercase; letter-spacing: 0.18em;
-    color: #065f46;
+    color: #ecfdf5;
     margin-bottom: 16px;
     backdrop-filter: blur(8px);
 }
 .pd-hero-h2 {
-    font-size: 34px; font-weight: 800; color: #022c22;
+    font-size: 34px; font-weight: 800; color: #ffffff;
     letter-spacing: -0.8px; line-height: 1.15;
 }
 .pd-hero-h2 em {
     font-style: normal;
-    background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+    background: linear-gradient(135deg, #a7f3d0 0%, #34d399 100%);
     -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
 }
 @media (min-width: 640px) { .pd-hero-h2 { font-size: 40px; } }
-.pd-hero-p { margin-top: 12px; font-size: 14.5px; line-height: 1.7; color: #065f46; max-width: 480px; }
+.pd-hero-p { margin-top: 12px; font-size: 14.5px; line-height: 1.7; color: #d1fae5; max-width: 480px; }
 
 /* Stats grid */
 .pd-stats-grid {
@@ -384,16 +384,16 @@ const css = `
 @media (min-width: 1024px) { .pd-stats-grid { width: 360px; } }
 
 .pd-stat-card {
-    background: rgba(255,255,255,0.82);
-    border: 1px solid rgba(255,255,255,0.9);
+    background: rgba(255,255,255,0.92);
+    border: 1px solid rgba(255,255,255,0.95);
     border-radius: 20px;
     padding: 16px;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+    box-shadow: 0 4px 16px rgba(0,0,0,0.12);
     backdrop-filter: blur(8px);
     transition: transform 0.2s, box-shadow 0.2s;
     cursor: default;
 }
-.pd-stat-card:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(16,185,129,0.1); }
+.pd-stat-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.18); }
 
 .pd-stat-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .pd-stat-icon {
@@ -431,8 +431,8 @@ const css = `
 .pd-tabs {
     display: flex; gap: 8px;
     padding: 6px;
-    background: rgba(255,255,255,0.7);
-    border: 1px solid rgba(16,185,129,0.15);
+    background: rgba(255,255,255,0.85);
+    border: 1px solid rgba(16,185,129,0.18);
     border-radius: 18px;
     overflow-x: auto;
     scrollbar-width: none;
@@ -450,14 +450,14 @@ const css = `
     cursor: pointer;
     white-space: nowrap;
     transition: all 0.2s;
-    color: #065f46;
+    color: #064e3b;
     background: transparent;
 }
-.pd-tab:hover:not(.active) { background: rgba(16,185,129,0.06); }
+.pd-tab:hover:not(.active) { background: rgba(6,78,59,0.08); }
 .pd-tab.active {
-    background: linear-gradient(135deg, #10b981, #059669);
+    background: linear-gradient(135deg, #064e3b, #047857);
     color: #fff;
-    box-shadow: 0 4px 12px rgba(16,185,129,0.3);
+    box-shadow: 0 4px 14px rgba(6,78,59,0.35);
 }
 
 /* ── Panels ── */
@@ -605,15 +605,44 @@ const css = `
 .pd-apt-body { flex: 1; }
 .pd-apt-type { font-size: 14.5px; font-weight: 600; color: #022c22; }
 .pd-apt-doctor { font-size: 12.5px; color: #065f46; margin-top: 3px; }
+
 .pd-apt-tag {
     display: inline-flex;
-    font-size: 11px; font-weight: 600;
-    padding: 3px 10px; border-radius: 100px;
+    font-size: 11px; font-weight: 700;
+    padding: 4px 12px; border-radius: 100px;
     margin-top: 8px;
+    text-transform: capitalize;
 }
-.pd-apt-tag.confirmed { background: rgba(16,185,129,0.1); color: #059669; border: 1px solid rgba(16,185,129,0.15); }
-.pd-apt-tag.scheduled { background: rgba(59,130,246,0.1); color: #2563eb; border: 1px solid rgba(59,130,246,0.15); }
-.pd-apt-tag.pending   { background: rgba(245,158,11,0.1); color: #d97706; border: 1px solid rgba(245,158,11,0.15); }
+.pd-apt-tag.attended, .pd-apt-tag.completed, .pd-apt-tag.confirmed,
+.pd-visit-status.attended, .pd-visit-status.completed, .pd-visit-status.confirmed {
+    background: rgba(16, 185, 129, 0.14);
+    color: #059669;
+    border: 1.5px solid rgba(16, 185, 129, 0.35);
+}
+.pd-apt-tag.scheduled, .pd-apt-tag.upcoming,
+.pd-visit-status.scheduled, .pd-visit-status.upcoming {
+    background: rgba(59, 130, 246, 0.14);
+    color: #2563eb;
+    border: 1.5px solid rgba(59, 130, 246, 0.35);
+}
+.pd-apt-tag.not-attended, .pd-apt-tag.cancelled, .pd-apt-tag.no-show,
+.pd-visit-status.not-attended, .pd-visit-status.cancelled, .pd-visit-status.no-show {
+    background: rgba(239, 68, 68, 0.14);
+    color: #dc2626;
+    border: 1.5px solid rgba(239, 68, 68, 0.35);
+}
+.pd-apt-tag.pending, .pd-visit-status.pending {
+    background: rgba(245, 158, 11, 0.14);
+    color: #d97706;
+    border: 1.5px solid rgba(245, 158, 11, 0.35);
+}
+
+.pd-visit-status {
+    display: inline-flex;
+    font-size: 11px; font-weight: 700;
+    padding: 3px 10px; border-radius: 100px;
+    text-transform: capitalize;
+}
 
 /* ── Records tab ── */
 .pd-rec-list { display: flex; flex-direction: column; gap: 12px; }
@@ -1618,11 +1647,13 @@ export default function PatientDashboard() {
 
     // Booking modal state
     const [showAptModal, setShowAptModal] = useState(false);
+    const [showAllCareTeamModal, setShowAllCareTeamModal] = useState(false);
     const [aptDoctorId, setAptDoctorId] = useState("");
     const [aptDate, setAptDate] = useState("");
     const [aptTimeSlot, setAptTimeSlot] = useState("");
     const [aptNotes, setAptNotes] = useState("");
     const [aptSubmitting, setAptSubmitting] = useState(false);
+    const [aptFilter, setAptFilter] = useState("all");
 
     const handleLogout = () => {
         localStorage.removeItem("token");
@@ -1821,6 +1852,11 @@ export default function PatientDashboard() {
 
     const handleAppointmentReportUpload = async (appointmentId, file) => {
         if (!file) return;
+        const targetApt = scheduleList.find(apt => apt.id === appointmentId);
+        if (targetApt && targetApt.status !== 'Scheduled') {
+            showToast("Reports can only be uploaded for scheduled/pending visits.", "error");
+            return;
+        }
         const formData = new FormData();
         formData.append("report", file);
         try {
@@ -1926,24 +1962,54 @@ export default function PatientDashboard() {
     const completedCount = carePlanList.filter(s => s.done).length;
     const totalCount = carePlanList.length;
     const progressPercent = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
-    const visitHistory = [...scheduleList].sort((a, b) => new Date(b.appointmentDate) - new Date(a.appointmentDate));
+    
+    const sortedScheduleList = [...scheduleList].sort((a, b) => {
+        const timeA = a.createdAt ? new Date(a.createdAt).getTime() : new Date(a.appointmentDate).getTime();
+        const timeB = b.createdAt ? new Date(b.createdAt).getTime() : new Date(b.appointmentDate).getTime();
+        return timeB - timeA;
+    });
+
+    const upcomingApts = sortedScheduleList.filter(a => a.status === 'Scheduled');
+    const attendedApts = sortedScheduleList.filter(a => a.status === 'Attended' || a.status === 'Completed');
+    const notAttendedApts = sortedScheduleList.filter(a => a.status === 'Not Attended' || a.status === 'Cancelled' || a.status === 'No-Show');
+
+    const filteredScheduleList = sortedScheduleList.filter(a => {
+        if (aptFilter === "upcoming") return a.status === 'Scheduled';
+        if (aptFilter === "attended") return a.status === 'Attended' || a.status === 'Completed';
+        if (aptFilter === "not_attended") return a.status === 'Not Attended' || a.status === 'Cancelled' || a.status === 'No-Show';
+        return true;
+    });
+
+    const visitHistory = sortedScheduleList;
     const latestTriage = triageHistory[0] || null;
 
     // Build dynamic statistics
     const dynamicStats = [
         { label: "Wellbeing", value: patientInfo?.wellbeingStatus || "Stable", detail: "Recovery on track", icon: HeartPulse, color: "#10b981", bg: "rgba(16,185,129,0.1)", trend: "+2%" },
-        { label: "Next Visit", value: scheduleList.length > 0 ? new Date(scheduleList[0].appointmentDate).toLocaleDateString() : "None Scheduled", detail: scheduleList.length > 0 ? `${scheduleList[0].timeSlot} · ${scheduleList[0].Doctor?.User?.name || "Consultation"}` : "No upcoming visits", icon: CalendarClock, color: "#3b82f6", bg: "rgba(59,130,246,0.1)", trend: "Upcoming" },
+        { label: "Next Visit", value: sortedScheduleList.length > 0 ? new Date(sortedScheduleList[0].appointmentDate).toLocaleDateString() : "None Scheduled", detail: sortedScheduleList.length > 0 ? `${sortedScheduleList[0].timeSlot} · ${sortedScheduleList[0].Doctor?.User?.name || "Consultation"}` : "No upcoming visits", icon: CalendarClock, color: "#3b82f6", bg: "rgba(59,130,246,0.1)", trend: "Upcoming" },
         { label: "Medication", value: patientInfo ? `${patientInfo.medicationAdherence}%` : "96%", detail: prescriptionList.length > 0 ? `${prescriptionList.length} active prescriptions` : "No active prescriptions", icon: Pill, color: "#8b5cf6", bg: "rgba(139,92,246,0.1)", trend: "Adherence" },
         { label: "Alerts", value: patientInfo ? `${patientInfo.activeAlertsCount} Active` : "0 Active", detail: patientInfo?.alertDetail || "Follow-up required", icon: ShieldAlert, color: "#f59e0b", bg: "rgba(245,158,11,0.1)", trend: "Review" },
     ];
 
-    // Care team listing (real doctors from API only)
-    const dynamicCareTeam = doctorsList.map(doc => ({
+    // Care team listing (prioritize patient's attending doctors, capped for sleek layout)
+    const appointmentDocIds = new Set(scheduleList.map(a => a.doctorId || a.Doctor?.id).filter(Boolean));
+    const sortedDoctors = [...doctorsList].sort((a, b) => {
+        const aHasApt = appointmentDocIds.has(a.id) ? 1 : 0;
+        const bHasApt = appointmentDocIds.has(b.id) ? 1 : 0;
+        return bHasApt - aHasApt;
+    });
+
+    const dynamicCareTeam = sortedDoctors.map(doc => ({
+        id: doc.id,
         role: doc.specialization || "Attending Doctor",
         name: doc.name || doc.User?.name || "Clinician",
         initial: (doc.name || doc.User?.name || "D").charAt(0),
-        color: "#10b981"
+        color: appointmentDocIds.has(doc.id) ? "#059669" : "#10b981",
+        hasAppointment: appointmentDocIds.has(doc.id),
+        availability: doc.availability || "Available"
     }));
+
+    const sidebarCareTeam = dynamicCareTeam.slice(0, 3);
 
     return (
         <>
@@ -2051,8 +2117,10 @@ export default function PatientDashboard() {
 
                             {/* ── Overview ── */}
                             {activeTab === "overview" && (
-                                <>
-                                    <div className="pd-panel">
+                                <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+
+                                    {/* Care Summary & Today's Focus */}
+                                    <div className="pd-panel" style={{ margin: 0 }}>
                                         <div className="pd-panel-header">
                                             <div>
                                                 <div className="pd-panel-label">Care Summary</div>
@@ -2065,45 +2133,140 @@ export default function PatientDashboard() {
                                             <div className="pd-info-card">
                                                 <div className="pd-info-card-header">
                                                     <CheckCircle2 className="pd-info-card-icon" />
-                                                    <span className="pd-info-card-label">Health Status</span>
+                                                    <span className="pd-info-card-label">Clinical Health Status</span>
                                                 </div>
                                                 <p>
                                                     {patientInfo?.healthSummary || "Your latest observations indicate a stable recovery pattern. The care team is monitoring blood pressure and kidney markers to keep treatment on track."}
                                                 </p>
+                                                {patientInfo?.diagnosis && (
+                                                    <div style={{ marginTop: "12px", paddingTop: "10px", borderTop: "1px solid rgba(16,185,129,0.15)", fontSize: "12.5px", color: "#047857", fontWeight: 600 }}>
+                                                        🏥 Primary Diagnosis: <strong>{patientInfo.diagnosis}</strong> {patientInfo.room ? `· ${patientInfo.room}` : ''}
+                                                    </div>
+                                                )}
                                             </div>
 
                                             <div className="pd-info-card">
                                                 <div className="pd-info-card-header">
                                                     <TimerReset className="pd-info-card-icon" />
-                                                    <span className="pd-info-card-label">Today's Focus</span>
+                                                    <span className="pd-info-card-label">Care Plan Checklist ({progressPercent}% Done)</span>
                                                 </div>
                                                 <div className="pd-focus-list">
                                                     {carePlanList.length > 0 ? (
-                                                        carePlanList.slice(0, 3).map((s) => (
+                                                        carePlanList.slice(0, 4).map((s) => (
                                                             <div
                                                                 className="pd-focus-item"
                                                                 key={s.id}
                                                                 onClick={() => handleToggleCareStep(s.id)}
                                                                 style={{ cursor: "pointer" }}
                                                             >
-                                                                <span className="pd-focus-dot" />
+                                                                <span className="pd-focus-dot" style={{ background: s.done ? "#10b981" : "#cbd5e1" }} />
                                                                 <span style={{ textDecoration: s.done ? "line-through" : "none", color: s.done ? "#9ca3af" : "inherit" }}>{s.text}</span>
                                                             </div>
                                                         ))
                                                     ) : (
-                                                        ["No specific focus items registered for today."].map((f) => (
-                                                            <div className="pd-focus-item" key={f}>
-                                                                <span className="pd-focus-dot" />
-                                                                <span>{f}</span>
-                                                            </div>
-                                                        ))
+                                                        <div className="pd-focus-item">
+                                                            <span className="pd-focus-dot" />
+                                                            <span>No checklist items registered for today.</span>
+                                                        </div>
                                                     )}
                                                 </div>
                                             </div>
                                         </div>
                                     </div>
 
-                                    <div className="pd-panel">
+                                    {/* Next Consultation & Active Prescriptions Grid */}
+                                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "20px" }}>
+                                        {/* Upcoming Consultation Box */}
+                                        <div className="pd-panel" style={{ margin: 0 }}>
+                                            <div className="pd-panel-header" style={{ marginBottom: "16px" }}>
+                                                <div>
+                                                    <div className="pd-panel-label">Next Visit</div>
+                                                    <div className="pd-panel-title" style={{ fontSize: "17px" }}>Upcoming Consultation</div>
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setActiveTab("appointments")}
+                                                    style={{ background: "#ecfdf5", border: "1px solid #a7f3d0", color: "#047857", padding: "6px 12px", borderRadius: "10px", fontSize: "12px", fontWeight: 700, cursor: "pointer" }}
+                                                >
+                                                    View All ({scheduleList.length}) <ChevronRight size={12} style={{ display: "inline" }} />
+                                                </button>
+                                            </div>
+
+                                            {upcomingApts.length > 0 ? (
+                                                <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "16px", padding: "16px", display: "flex", flexDirection: "column", gap: "10px" }}>
+                                                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                                                        <div style={{ fontSize: "14.5px", fontWeight: 800, color: "#0f172a" }}>
+                                                            📅 {new Date(upcomingApts[0].appointmentDate).toLocaleDateString("en-US", { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
+                                                        </div>
+                                                        <span className="pd-apt-tag scheduled">Scheduled</span>
+                                                    </div>
+                                                    <div style={{ fontSize: "13px", color: "#334155", fontWeight: 600 }}>
+                                                        🕒 Time: <strong>{upcomingApts[0].timeSlot || "09:00 AM"}</strong>
+                                                    </div>
+                                                    <div style={{ fontSize: "12.5px", color: "#047857", fontWeight: 700 }}>
+                                                        👨‍⚕️ Provider: Dr. {upcomingApts[0].Doctor?.User?.name || "Attending Clinician"}
+                                                    </div>
+                                                    {upcomingApts[0].reason && (
+                                                        <div style={{ fontSize: "12px", color: "#64748b" }}>
+                                                            Reason: {upcomingApts[0].reason}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            ) : (
+                                                <div style={{ background: "#f8fafc", border: "1px dashed #cbd5e1", borderRadius: "16px", padding: "20px", textAlign: "center" }}>
+                                                    <p style={{ fontSize: "13px", color: "#64748b", marginBottom: "12px" }}>No upcoming consultations scheduled.</p>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setActiveTab("appointments")}
+                                                        className="pd-cta-btn"
+                                                        style={{ marginTop: 0, padding: "8px 16px", fontSize: "12.5px" }}
+                                                    >
+                                                        Book / Schedule Appointment
+                                                    </button>
+                                                </div>
+                                            )}
+                                        </div>
+
+                                        {/* Active Medications Box */}
+                                        <div className="pd-panel" style={{ margin: 0 }}>
+                                            <div className="pd-panel-header" style={{ marginBottom: "16px" }}>
+                                                <div>
+                                                    <div className="pd-panel-label">Active Prescriptions</div>
+                                                    <div className="pd-panel-title" style={{ fontSize: "17px" }}>Current Medications</div>
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setActiveTab("medications")}
+                                                    style={{ background: "#f0fdf4", border: "1px solid #bbf7d0", color: "#047857", padding: "6px 12px", borderRadius: "10px", fontSize: "12px", fontWeight: 700, cursor: "pointer" }}
+                                                >
+                                                    View All ({prescriptionList.length}) <ChevronRight size={12} style={{ display: "inline" }} />
+                                                </button>
+                                            </div>
+
+                                            {prescriptionList.length > 0 ? (
+                                                <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                                                    {prescriptionList.slice(0, 2).map((m, i) => (
+                                                        <div key={i} style={{ background: "#f0fdf4", border: "1px solid #a7f3d0", borderRadius: "14px", padding: "12px 14px", display: "flex", alignItems: "center", gap: "12px" }}>
+                                                            <div style={{ width: "32px", height: "32px", borderRadius: "10px", background: "#10b981", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                                                                <Pill size={16} />
+                                                            </div>
+                                                            <div style={{ flex: 1, minWidth: 0 }}>
+                                                                <div style={{ fontSize: "13.5px", fontWeight: 800, color: "#064e3b", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{m.medicines}</div>
+                                                                <div style={{ fontSize: "12px", color: "#047857" }}>{m.dosageInstructions || "As directed by physician"}</div>
+                                                            </div>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            ) : (
+                                                <div style={{ background: "#f8fafc", border: "1px dashed #cbd5e1", borderRadius: "16px", padding: "20px", textAlign: "center", color: "#94a3b8", fontSize: "13px" }}>
+                                                    No active prescribed medications on record.
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    {/* Recent Updates Panel */}
+                                    <div className="pd-panel" style={{ margin: 0 }}>
                                         <div className="pd-panel-header">
                                             <div>
                                                 <div className="pd-panel-label">Recent Updates</div>
@@ -2133,7 +2296,7 @@ export default function PatientDashboard() {
                                             )}
                                         </div>
                                     </div>
-                                </>
+                                </div>
                             )}
 
                             {/* ── Profile ── */}
@@ -2153,276 +2316,348 @@ export default function PatientDashboard() {
                                         <form className="pd-profile-form" onSubmit={handleProfileSave}>
                                             <div className="pd-profile-section-title">Edit personal details</div>
                                             <div className="pd-profile-fields">
-                                                <label className="pd-field">
-                                                    <span>Full name</span>
-                                                    <input
-                                                        className="pd-input"
-                                                        value={profileForm.name}
-                                                        onChange={(e) => handleProfileFieldChange("name", e.target.value)}
-                                                        placeholder="Your name"
-                                                    />
-                                                </label>
-                                                <label className="pd-field">
-                                                    <span>Age</span>
-                                                    <input
-                                                        className="pd-input"
-                                                        type="number"
-                                                        min="0"
-                                                        value={profileForm.age}
-                                                        onChange={(e) => handleProfileFieldChange("age", e.target.value)}
-                                                        placeholder="Age"
-                                                    />
-                                                </label>
-                                                <label className="pd-field">
-                                                    <span>Gender</span>
-                                                    <input
-                                                        className="pd-input"
-                                                        value={profileForm.gender}
-                                                        onChange={(e) => handleProfileFieldChange("gender", e.target.value)}
-                                                        placeholder="Gender"
-                                                    />
-                                                </label>
-                                                <label className="pd-field">
-                                                    <span>Blood type</span>
-                                                    <input
-                                                        className="pd-input"
-                                                        value={profileForm.bloodType}
-                                                        onChange={(e) => handleProfileFieldChange("bloodType", e.target.value)}
-                                                        placeholder="e.g. O+"
-                                                    />
-                                                </label>
-                                                <label className="pd-field">
-                                                    <span>Phone</span>
-                                                    <input
-                                                        className="pd-input"
-                                                        value={profileForm.phone}
-                                                        onChange={(e) => handleProfileFieldChange("phone", e.target.value)}
-                                                        placeholder="Contact number"
-                                                    />
-                                                </label>
-                                                <label className="pd-field pd-field-full">
-                                                    <span>Address</span>
-                                                    <input
-                                                        className="pd-input"
-                                                        value={profileForm.address}
-                                                        onChange={(e) => handleProfileFieldChange("address", e.target.value)}
-                                                        placeholder="Home address"
-                                                    />
-                                                </label>
-                                                <label className="pd-field pd-field-full">
-                                                    <span>Medical history note</span>
-                                                    <textarea
-                                                        className="pd-textarea"
-                                                        value={profileForm.medicalHistory}
-                                                        onChange={(e) => handleProfileFieldChange("medicalHistory", e.target.value)}
-                                                        placeholder="Relevant long-term conditions, past procedures, or allergies"
-                                                        rows={4}
-                                                    />
-                                                </label>
-                                            </div>
+                                                 <label className="pd-field">
+                                                     <span>Full name</span>
+                                                     <input
+                                                         className="pd-input"
+                                                         value={profileForm.name}
+                                                         onChange={(e) => handleProfileFieldChange("name", e.target.value)}
+                                                         placeholder="Your name"
+                                                     />
+                                                 </label>
+                                                 <label className="pd-field">
+                                                     <span>Age</span>
+                                                     <input
+                                                         className="pd-input"
+                                                         type="number"
+                                                         min="0"
+                                                         value={profileForm.age}
+                                                         onChange={(e) => handleProfileFieldChange("age", e.target.value)}
+                                                         placeholder="Age"
+                                                     />
+                                                 </label>
+                                                 <label className="pd-field">
+                                                     <span>Gender</span>
+                                                     <input
+                                                         className="pd-input"
+                                                         value={profileForm.gender}
+                                                         onChange={(e) => handleProfileFieldChange("gender", e.target.value)}
+                                                         placeholder="Gender"
+                                                     />
+                                                 </label>
+                                                 <label className="pd-field">
+                                                     <span>Blood type</span>
+                                                     <input
+                                                         className="pd-input"
+                                                         value={profileForm.bloodType}
+                                                         onChange={(e) => handleProfileFieldChange("bloodType", e.target.value)}
+                                                         placeholder="e.g. O+"
+                                                     />
+                                                 </label>
+                                                 <label className="pd-field">
+                                                     <span>Phone</span>
+                                                     <input
+                                                         className="pd-input"
+                                                         value={profileForm.phone}
+                                                         onChange={(e) => handleProfileFieldChange("phone", e.target.value)}
+                                                         placeholder="Contact number"
+                                                     />
+                                                 </label>
+                                                 <label className="pd-field pd-field-full">
+                                                     <span>Address</span>
+                                                     <input
+                                                         className="pd-input"
+                                                         value={profileForm.address}
+                                                         onChange={(e) => handleProfileFieldChange("address", e.target.value)}
+                                                         placeholder="Home address"
+                                                     />
+                                                 </label>
+                                                 <label className="pd-field pd-field-full">
+                                                     <span>Medical history note</span>
+                                                     <textarea
+                                                         className="pd-textarea"
+                                                         value={profileForm.medicalHistory}
+                                                         onChange={(e) => handleProfileFieldChange("medicalHistory", e.target.value)}
+                                                         placeholder="Relevant long-term conditions, past procedures, or allergies"
+                                                         rows={4}
+                                                     />
+                                                 </label>
+                                             </div>
 
-                                            <div className="pd-profile-actions">
-                                                <button type="submit" className="pd-profile-save" disabled={profileSaving}>
-                                                    {profileSaving ? "Saving..." : "Save changes"}
-                                                </button>
-                                                <div className="pd-profile-note">
-                                                    Personal details update your patient record. Clinical decisions remain with the care team.
-                                                </div>
-                                            </div>
-                                        </form>
+                                             <div className="pd-profile-actions">
+                                                 <button type="submit" className="pd-profile-save" disabled={profileSaving}>
+                                                     {profileSaving ? "Saving..." : "Save changes"}
+                                                 </button>
+                                                 <div className="pd-profile-note">
+                                                     Personal details update your patient record. Clinical decisions remain with the care team.
+                                                 </div>
+                                             </div>
+                                         </form>
 
-                                        <div className="pd-profile-side">
-                                            <div className="pd-profile-card">
-                                                <div className="pd-profile-section-title">Recommended care route</div>
-                                                <div className="pd-route-flag">
-                                                    <span>{latestTriage?.specialistType || patientInfo?.diagnosis || "General care review"}</span>
-                                                    <span>{latestTriage?.urgencyLabel || patientInfo?.wellbeingStatus || "Stable"}</span>
-                                                </div>
-                                                <div className="pd-route-text">
-                                                    {latestTriage?.aiRecommendation || patientInfo?.healthSummary || "Your latest care summary will appear here after triage review."}
-                                                </div>
-                                            </div>
+                                         <div className="pd-profile-side">
+                                             <div className="pd-profile-card">
+                                                 <div className="pd-profile-section-title">Recommended care route</div>
+                                                 <div className="pd-route-flag">
+                                                     <span>{latestTriage?.specialistType || patientInfo?.diagnosis || "General care review"}</span>
+                                                     <span>{latestTriage?.urgencyLabel || patientInfo?.wellbeingStatus || "Stable"}</span>
+                                                 </div>
+                                                 <div className="pd-route-text">
+                                                     {latestTriage?.aiRecommendation || patientInfo?.healthSummary || "Your latest care summary will appear here after triage review."}
+                                                 </div>
+                                             </div>
 
-                                            <div className="pd-profile-card">
-                                                <div className="pd-profile-section-title">Visit history</div>
-                                                <div className="pd-visit-list">
-                                                    {visitHistory.length > 0 ? visitHistory.map((visit, idx) => (
-                                                        <div className="pd-visit-card" key={`${visit.id || idx}`}>
-                                                            <div>
-                                                                <div className="pd-visit-title">{visit.notes || "Clinical consultation"}</div>
-                                                                <div className="pd-visit-meta">
-                                                                    {new Date(visit.appointmentDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })} · {visit.timeSlot}
-                                                                </div>
-                                                                <div className="pd-visit-meta">Dr. {visit.Doctor?.User?.name || "Attending Provider"}</div>
-                                                            </div>
-                                                            <span className={`pd-visit-status ${String(visit.status || "scheduled").toLowerCase()}`}>{visit.status || "Scheduled"}</span>
-                                                        </div>
-                                                    )) : (
-                                                        <div className="pd-empty-records" style={{ padding: "18px", textAlign: "center", color: "#065f46" }}>
-                                                            No visit history found yet.
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            )}
+                                             <div className="pd-profile-card">
+                                                 <div className="pd-profile-section-title">Visit history</div>
+                                                 <div className="pd-visit-list">
+                                                     {visitHistory.length > 0 ? visitHistory.map((visit, idx) => (
+                                                         <div className="pd-visit-card" key={`${visit.id || idx}`}>
+                                                             <div>
+                                                                 <div className="pd-visit-title">{visit.notes || "Clinical consultation"}</div>
+                                                                 <div className="pd-visit-meta">
+                                                                     {new Date(visit.appointmentDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })} · {visit.timeSlot}
+                                                                 </div>
+                                                                 <div className="pd-visit-meta">Dr. {visit.Doctor?.User?.name || "Attending Provider"}</div>
+                                                             </div>
+                                                             <span className={`pd-visit-status ${String(visit.status || "scheduled").toLowerCase()}`}>{visit.status || "Scheduled"}</span>
+                                                         </div>
+                                                     )) : (
+                                                         <div className="pd-empty-records" style={{ padding: "18px", textAlign: "center", color: "#065f46" }}>
+                                                             No visit history found yet.
+                                                         </div>
+                                                     )}
+                                                 </div>
+                                             </div>
+                                         </div>
+                                     </div>
+                                 </div>
+                             )}
 
-                            {/* ── Medications ── */}
-                            {activeTab === "medications" && (
-                                <div className="pd-panel">
-                                    <div className="pd-panel-header">
-                                        <div>
-                                            <div className="pd-panel-label">Medication Plan</div>
-                                            <div className="pd-panel-title">What to take today</div>
-                                        </div>
-                                        <div className="pd-panel-icon-wrap">
-                                            <Pill size={18} />
-                                        </div>
-                                    </div>
+                             {/* ── Medications ── */}
+                             {activeTab === "medications" && (
+                                 <div className="pd-panel">
+                                     <div className="pd-panel-header">
+                                         <div>
+                                             <div className="pd-panel-label">Medication Plan</div>
+                                             <div className="pd-panel-title">What to take today</div>
+                                         </div>
+                                         <div className="pd-panel-icon-wrap">
+                                             <Pill size={18} />
+                                         </div>
+                                     </div>
 
-                                    <div className="pd-med-list">
-                                        {prescriptionList.map((m, idx) => (
-                                            <div className="pd-med-card" key={idx}>
-                                                <div className="pd-med-left">
-                                                    <div className="pd-med-icon taken">
-                                                        <Pill size={18} />
-                                                    </div>
-                                                    <div>
-                                                        <div className="pd-med-name">{m.medicines}</div>
-                                                        <div className="pd-med-note">{m.dosageInstructions}</div>
-                                                    </div>
-                                                </div>
-                                                <div className="pd-med-right">
-                                                    <div className="pd-med-time">Active</div>
-                                                    <div className="pd-med-status taken">
-                                                        ✓ Prescribed
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        ))}
-                                        {prescriptionList.length === 0 && (
-                                            <div className="pd-empty-records" style={{ padding: "24px", textAlign: "center", color: "#065f46" }}>
-                                                No active prescriptions recorded in your medical chart.
-                                            </div>
-                                        )}
-                                    </div>
+                                     <div className="pd-med-list">
+                                         {prescriptionList.map((m, idx) => {
+                                             const docName = m.Doctor?.User?.name ? (m.Doctor.User.name.startsWith("Dr.") ? m.Doctor.User.name : `Dr. ${m.Doctor.User.name}`) : null;
+                                             const aptDate = m.Appointment?.appointmentDate ? new Date(m.Appointment.appointmentDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : null;
+                                             const aptTime = m.Appointment?.timeSlot;
+                                             const aptNotes = m.Appointment?.notes;
 
-                                    <div className="pd-adherence-bar-wrap">
-                                        <div className="pd-adherence-label">
-                                            <span>Weekly adherence</span>
-                                            <span>{patientInfo?.medicationAdherence || 96}%</span>
-                                        </div>
-                                        <div className="pd-adherence-bar">
-                                            <div className="pd-adherence-fill" style={{ width: `${patientInfo?.medicationAdherence || 96}%` }} />
-                                        </div>
-                                    </div>
-                                </div>
-                            )}
+                                             return (
+                                                 <div className="pd-med-card" key={idx} style={{ flexDirection: "column", alignItems: "stretch", gap: "14px" }}>
+                                                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "12px", flexWrap: "wrap" }}>
+                                                         <div className="pd-med-left">
+                                                             <div className="pd-med-icon taken">
+                                                                 <Pill size={18} />
+                                                             </div>
+                                                             <div>
+                                                                 <div className="pd-med-name">{m.medicines}</div>
+                                                                 <div className="pd-med-note">{m.dosageInstructions}</div>
+                                                             </div>
+                                                         </div>
+                                                         <div className="pd-med-right">
+                                                             <div className="pd-med-time">Active Plan</div>
+                                                             <div className="pd-med-status taken">
+                                                                 ✓ Prescribed
+                                                             </div>
+                                                         </div>
+                                                     </div>
 
-                            {/* ── Appointments ── */}
-                            {activeTab === "appointments" && (
-                                <div className="pd-panel">
-                                    <div className="pd-panel-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                                        <div>
-                                            <div className="pd-panel-label">Upcoming Visits</div>
-                                            <div className="pd-panel-title">Your appointment schedule</div>
-                                        </div>
-                                        <button
-                                            onClick={() => setShowAptModal(true)}
-                                            className="pd-signout-btn"
-                                            style={{
-                                                background: "linear-gradient(135deg, #10b981, #059669)",
-                                                border: "none",
-                                                color: "#fff",
-                                                fontWeight: 700,
-                                                padding: "10px 18px",
-                                                borderRadius: "10px",
-                                                cursor: "pointer",
-                                                boxShadow: "0 4px 10px rgba(16,185,129,0.2)"
-                                            }}
-                                        >
-                                            Schedule Visit
-                                        </button>
-                                    </div>
+                                                     {/* Linked Appointment & Prescribing Clinician Details */}
+                                                     <div style={{ background: "rgba(16,185,129,0.06)", border: "1px solid rgba(16,185,129,0.18)", borderRadius: "14px", padding: "12px 16px", display: "flex", flexDirection: "column", gap: "5px", fontSize: "12.5px" }}>
+                                                         <div style={{ color: "#065f46", fontWeight: 700, display: "flex", alignItems: "center", gap: "6px" }}>
+                                                             <span>📅 Associated Appointment Visit:</span>
+                                                             <span style={{ color: "#047857" }}>{aptDate ? `${aptDate}${aptTime ? ` at ${aptTime}` : ''}` : 'Hospital Consultation Visit'}</span>
+                                                         </div>
+                                                         {docName && (
+                                                             <div style={{ color: "#334155", fontWeight: 600 }}>
+                                                                 <span>👨‍⚕️ Prescribed by:</span> <strong>{docName}</strong> {m.Doctor?.specialization ? `(${m.Doctor.specialization})` : ''}
+                                                             </div>
+                                                         )}
+                                                         {aptNotes && (
+                                                             <div style={{ color: "#475569" }}>
+                                                                 <span>📝 Consultation Notes / Reason:</span> <em>{aptNotes}</em>
+                                                             </div>
+                                                         )}
+                                                     </div>
+                                                 </div>
+                                             );
+                                         })}
+                                         {prescriptionList.length === 0 && (
+                                             <div className="pd-empty-records" style={{ padding: "24px", textAlign: "center", color: "#065f46" }}>
+                                                 No active prescriptions recorded in your medical chart.
+                                             </div>
+                                         )}
+                                     </div>
 
-                                    <div className="pd-apt-list">
-                                        {scheduleList.map((a, idx) => (
-                                            <div className="pd-apt-card" key={idx}>
-                                                <div className="pd-apt-date-col">
-                                                    <div className="pd-apt-day">{new Date(a.appointmentDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</div>
-                                                    <div className="pd-apt-time">{a.timeSlot}</div>
-                                                </div>
-                                                <div className="pd-apt-body">
-                                                    <div className="pd-apt-type">{a.notes || "Clinical Consultation"}</div>
-                                                    <div className="pd-apt-doctor">
-                                                        {a.Doctor?.User?.name ? (a.Doctor.User.name.startsWith("Dr.") ? a.Doctor.User.name : `Dr. ${a.Doctor.User.name}`) : "Attending Provider"} ({a.Doctor?.specialization || "Specialist"})
-                                                    </div>
-                                                    <div style={{ display: "flex", alignItems: "center", gap: "10px", marginTop: "10px", flexWrap: "wrap" }}>
-                                                        <span className={`pd-apt-tag ${a.status.toLowerCase()}`}>{a.status}</span>
+                                     <div className="pd-adherence-bar-wrap">
+                                         <div className="pd-adherence-label">
+                                             <span>Weekly adherence</span>
+                                             <span>{patientInfo?.medicationAdherence || 96}%</span>
+                                         </div>
+                                         <div className="pd-adherence-bar">
+                                             <div className="pd-adherence-fill" style={{ width: `${patientInfo?.medicationAdherence || 96}%` }} />
+                                         </div>
+                                     </div>
+                                 </div>
+                             )}
 
-                                                        {a.reportUrl && (
-                                                            <a
-                                                                href={a.reportUrl}
-                                                                target="_blank"
-                                                                rel="noopener noreferrer"
-                                                                style={{
-                                                                    display: "inline-flex",
-                                                                    alignItems: "center",
-                                                                    gap: "6px",
-                                                                    fontSize: "11.5px",
-                                                                    fontWeight: 700,
-                                                                    color: "#059669",
-                                                                    background: "rgba(16,185,129,0.12)",
-                                                                    padding: "6px 14px",
-                                                                    borderRadius: "100px",
-                                                                    textDecoration: "none",
-                                                                    border: "1px solid rgba(16,185,129,0.2)"
-                                                                }}
-                                                            >
-                                                                <FileText size={13} />
-                                                                <span>View Report ({a.reportName || "File"})</span>
-                                                                <Download size={12} />
-                                                            </a>
-                                                        )}
+                             {/* ── Appointments ── */}
+                             {activeTab === "appointments" && (
+                                 <div className="pd-panel">
+                                     <div className="pd-panel-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                                         <div>
+                                             <div className="pd-panel-label">Patient Consultation Desk</div>
+                                             <div className="pd-panel-title">Your appointment schedule</div>
+                                         </div>
+                                         <button
+                                             onClick={() => setShowAptModal(true)}
+                                             className="pd-signout-btn"
+                                             style={{
+                                                 background: "linear-gradient(135deg, #10b981, #059669)",
+                                                 border: "none",
+                                                 color: "#fff",
+                                                 fontWeight: 700,
+                                                 padding: "10px 18px",
+                                                 borderRadius: "10px",
+                                                 cursor: "pointer",
+                                                 boxShadow: "0 4px 10px rgba(16,185,129,0.2)"
+                                             }}
+                                         >
+                                             Schedule Visit
+                                         </button>
+                                     </div>
 
-                                                        <label
-                                                            htmlFor={`apt-report-${a.id}`}
-                                                            style={{
-                                                                display: "inline-flex",
-                                                                alignItems: "center",
-                                                                gap: "6px",
-                                                                fontSize: "11.5px",
-                                                                fontWeight: 700,
-                                                                color: "#0284c7",
-                                                                background: "rgba(14,165,233,0.12)",
-                                                                padding: "6px 14px",
-                                                                borderRadius: "100px",
-                                                                cursor: "pointer",
-                                                                border: "1px solid rgba(14,165,233,0.25)",
-                                                                transition: "all 0.2s"
-                                                            }}
-                                                        >
-                                                            <Paperclip size={13} />
-                                                            <span>{a.reportUrl ? "Update / Replace Report" : "Upload Medical Report for Doctor"}</span>
-                                                            <input
-                                                                id={`apt-report-${a.id}`}
-                                                                type="file"
-                                                                accept="image/*,application/pdf"
-                                                                style={{ display: "none" }}
-                                                                onChange={(e) => handleAppointmentReportUpload(a.id, e.target.files[0])}
-                                                            />
-                                                        </label>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        ))}
-                                        {scheduleList.length === 0 && (
-                                            <div className="pd-empty-records" style={{ padding: "24px", textAlign: "center", color: "#065f46" }}>
-                                                No upcoming visits scheduled.
-                                            </div>
-                                        )}
+                                     {/* Sub-navigation category filter tabs */}
+                                     <div style={{ display: "flex", gap: "10px", margin: "16px 0 24px", flexWrap: "wrap", borderBottom: "1.5px solid rgba(16,185,129,0.12)", paddingBottom: "14px" }}>
+                                         {[
+                                             { id: "upcoming", label: "Upcoming Visits", count: upcomingApts.length, color: "#3b82f6" },
+                                             { id: "attended", label: "Attended History", count: attendedApts.length, color: "#10b981" },
+                                             { id: "not_attended", label: "Not Attended / Missed", count: notAttendedApts.length, color: "#ef4444" },
+                                             { id: "all", label: "All Appointments", count: sortedScheduleList.length, color: "#64748b" },
+                                         ].map((f) => (
+                                             <button
+                                                 key={f.id}
+                                                 onClick={() => setAptFilter(f.id)}
+                                                 style={{
+                                                     padding: "8px 18px",
+                                                     borderRadius: "100px",
+                                                     fontSize: "12.5px",
+                                                     fontWeight: 700,
+                                                     cursor: "pointer",
+                                                     border: aptFilter === f.id ? "none" : "1px solid rgba(16,185,129,0.2)",
+                                                     background: aptFilter === f.id ? "linear-gradient(135deg, #10b981, #059669)" : "#ffffff",
+                                                     color: aptFilter === f.id ? "#ffffff" : "#022c22",
+                                                     display: "flex",
+                                                     alignItems: "center",
+                                                     gap: "8px",
+                                                     boxShadow: aptFilter === f.id ? "0 4px 12px rgba(16,185,129,0.25)" : "0 2px 6px rgba(0,0,0,0.03)",
+                                                     transition: "all 0.2s"
+                                                 }}
+                                             >
+                                                 <span>{f.label}</span>
+                                                 <span style={{
+                                                     background: aptFilter === f.id ? "rgba(255,255,255,0.28)" : `${f.color}18`,
+                                                     color: aptFilter === f.id ? "#ffffff" : f.color,
+                                                     padding: "2px 8px",
+                                                     borderRadius: "10px",
+                                                     fontSize: "11px",
+                                                     fontWeight: 800
+                                                 }}>
+                                                     {f.count}
+                                                 </span>
+                                             </button>
+                                         ))}
+                                     </div>
+
+                                     <div className="pd-apt-list">
+                                         {filteredScheduleList.map((a, idx) => (
+                                             <div className="pd-apt-card" key={idx}>
+                                                 <div className="pd-apt-date-col">
+                                                     <div className="pd-apt-day">{new Date(a.appointmentDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</div>
+                                                     <div className="pd-apt-time">{a.timeSlot}</div>
+                                                 </div>
+                                                 <div className="pd-apt-body">
+                                                     <div className="pd-apt-type">{a.notes || "Clinical Consultation"}</div>
+                                                     <div className="pd-apt-doctor">
+                                                         {a.Doctor?.User?.name ? (a.Doctor.User.name.startsWith("Dr.") ? a.Doctor.User.name : `Dr. ${a.Doctor.User.name}`) : "Attending Provider"} ({a.Doctor?.specialization || "Specialist"})
+                                                     </div>
+                                                     <div style={{ display: "flex", alignItems: "center", gap: "10px", marginTop: "12px", flexWrap: "wrap" }}>
+                                                         <span className={`pd-apt-tag ${a.status.toLowerCase().replace(/\s+/g, '-')}`}>{a.status}</span>
+
+                                                         {a.reportUrl && (
+                                                             <a
+                                                                 href={a.reportUrl}
+                                                                 target="_blank"
+                                                                 rel="noopener noreferrer"
+                                                                 style={{
+                                                                     display: "inline-flex",
+                                                                     alignItems: "center",
+                                                                     gap: "6px",
+                                                                     fontSize: "11.5px",
+                                                                     fontWeight: 700,
+                                                                     color: "#059669",
+                                                                     background: "rgba(16,185,129,0.12)",
+                                                                     padding: "6px 14px",
+                                                                     borderRadius: "100px",
+                                                                     textDecoration: "none",
+                                                                     border: "1px solid rgba(16,185,129,0.2)"
+                                                                 }}
+                                                             >
+                                                                 <FileText size={13} />
+                                                                 <span>View Report ({a.reportName || "File"})</span>
+                                                                 <Download size={12} />
+                                                             </a>
+                                                         )}
+
+                                                         {a.status === "Scheduled" && (
+                                                              <label
+                                                                  htmlFor={`apt-report-${a.id}`}
+                                                                  style={{
+                                                                      display: "inline-flex",
+                                                                      alignItems: "center",
+                                                                      gap: "6px",
+                                                                      fontSize: "12px",
+                                                                      fontWeight: 700,
+                                                                      color: "#0284c7",
+                                                                      background: "linear-gradient(135deg, rgba(14,165,233,0.15), rgba(2,132,199,0.22))",
+                                                                      padding: "7px 16px",
+                                                                      borderRadius: "100px",
+                                                                      cursor: "pointer",
+                                                                      border: "1.5px solid rgba(14,165,233,0.35)",
+                                                                      boxShadow: "0 2px 8px rgba(14,165,233,0.12)",
+                                                                      transition: "all 0.2s"
+                                                                  }}
+                                                              >
+                                                                  <UploadCloud size={14} style={{ color: "#0284c7" }} />
+                                                                  <span>{a.reportUrl ? "Update / Replace Report" : "Upload Medical Report for Doctor"}</span>
+                                                                  <input
+                                                                      id={`apt-report-${a.id}`}
+                                                                      type="file"
+                                                                      accept="image/*,application/pdf"
+                                                                      style={{ display: "none" }}
+                                                                      onChange={(e) => handleAppointmentReportUpload(a.id, e.target.files[0])}
+                                                                  />
+                                                              </label>
+                                                          )}
+                                                      </div>
+                                                  </div>
+                                              </div>
+                                         ))}
+                                         {filteredScheduleList.length === 0 && (
+                                             <div className="pd-empty-records" style={{ padding: "32px", textAlign: "center", color: "#065f46" }}>
+                                                 No {aptFilter === "upcoming" ? "upcoming" : aptFilter === "attended" ? "attended consultation" : aptFilter === "not_attended" ? "unattended/missed" : ""} appointments found in this view.
+                                             </div>
+                                         )}
                                     </div>
                                 </div>
                             )}
@@ -2502,73 +2737,6 @@ export default function PatientDashboard() {
                                     </div>
                                 </div>
                             )}
-
-                            {/* ── Support ── */}
-                            {activeTab === "support" && (
-                                <div className="pd-panel">
-                                    <div className="pd-panel-header">
-                                        <div>
-                                            <div className="pd-panel-label">Get Help</div>
-                                            <div className="pd-panel-title">Reach the care team</div>
-                                        </div>
-                                        <div className="pd-panel-icon-wrap">
-                                            <PhoneCall size={18} />
-                                        </div>
-                                    </div>
-
-                                    <div className="pd-support-grid">
-                                        <button
-                                            className="pd-support-card primary"
-                                            onClick={() => showToast("Connecting to Emergency Dispatch... Please dial 911 directly if you are experiencing a life-threatening event.", "error")}
-                                        >
-                                            <div className="pd-support-card-icon">
-                                                <Zap size={20} />
-                                            </div>
-                                            <div className="pd-support-title">Emergency Assistance</div>
-                                            <div className="pd-support-desc">Call the hospital emergency number if symptoms become severe or urgent.</div>
-                                        </button>
-
-                                        <button
-                                            className="pd-support-card secondary"
-                                            onClick={() => showToast("CareLink Patient Help Desk: Reach us via +1 (800) 555-0199 or email support@carelink.com.", "info")}
-                                        >
-                                            <div className="pd-support-card-icon">
-                                                <Phone size={20} />
-                                            </div>
-                                            <div className="pd-support-title">Patient Help Desk</div>
-                                            <div className="pd-support-desc">Use the care team channel for appointment or record questions.</div>
-                                        </button>
-
-                                        <button
-                                            className="pd-support-card secondary"
-                                            onClick={() => {
-                                                setActiveTab("overview");
-                                                setTimeout(() => showToast("Describe your query or request in the AI Symptom & Triage Chat below to notify the care team.", "success"), 200);
-                                            }}
-                                        >
-                                            <div className="pd-support-card-icon">
-                                                <MessageSquare size={20} />
-                                            </div>
-                                            <div className="pd-support-title">Message Care Team</div>
-                                            <div className="pd-support-desc">Send a message to your nurse or doctor directly through the platform.</div>
-                                        </button>
-
-                                        <button
-                                            className="pd-support-card secondary"
-                                            onClick={() => {
-                                                setActiveTab("overview");
-                                                setTimeout(() => showToast("Describe your new symptoms in the AI Symptom & Triage Chat below to generate an automated medical alert.", "info"), 200);
-                                            }}
-                                        >
-                                            <div className="pd-support-card-icon">
-                                                <TrendingUp size={20} />
-                                            </div>
-                                            <div className="pd-support-title">Report Symptoms</div>
-                                            <div className="pd-support-desc">Log any new or worsening symptoms for your care team to review.</div>
-                                        </button>
-                                    </div>
-                                </div>
-                            )}
                         </div>
 
                         {/* ── Aside ── */}
@@ -2587,19 +2755,61 @@ export default function PatientDashboard() {
                                 </div>
 
                                 <div className="pd-team-list">
-                                    {dynamicCareTeam.map((p, idx) => (
-                                        <div className="pd-team-card" key={idx}>
+                                    {sidebarCareTeam.map((p, idx) => (
+                                        <div
+                                            className="pd-team-card"
+                                            key={p.id || idx}
+                                            onClick={() => {
+                                                setAptDoctorId(p.id);
+                                                setShowAptModal(true);
+                                            }}
+                                            style={{ cursor: "pointer" }}
+                                            title="Click to schedule a consultation with this doctor"
+                                        >
                                             <div className="pd-team-avatar" style={{ background: p.color }}>
                                                 {p.initial}
                                             </div>
-                                            <div>
-                                                <div className="pd-team-role">{p.role}</div>
-                                                <div className="pd-team-name">{p.name}</div>
+                                            <div style={{ flex: 1, minWidth: 0 }}>
+                                                <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                                                    <span className="pd-team-role">{p.role}</span>
+                                                    {p.hasAppointment && (
+                                                        <span style={{ fontSize: "9.5px", background: "rgba(5,150,105,0.12)", color: "#059669", padding: "1px 6px", borderRadius: "100px", fontWeight: 700 }}>
+                                                            Assigned
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <div className="pd-team-name" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</div>
                                             </div>
                                             <ChevronRight size={15} className="pd-team-chevron" />
                                         </div>
                                     ))}
                                 </div>
+
+                                {dynamicCareTeam.length > 3 && (
+                                    <button
+                                        onClick={() => setShowAllCareTeamModal(true)}
+                                        style={{
+                                            width: "100%",
+                                            marginTop: "12px",
+                                            padding: "9px 14px",
+                                            background: "rgba(16,185,129,0.08)",
+                                            border: "1px solid rgba(16,185,129,0.18)",
+                                            borderRadius: "12px",
+                                            color: "#059669",
+                                            fontSize: "12.5px",
+                                            fontWeight: 700,
+                                            cursor: "pointer",
+                                            display: "flex",
+                                            alignItems: "center",
+                                            justifyContent: "center",
+                                            gap: "6px",
+                                            transition: "all 0.2s"
+                                        }}
+                                    >
+                                        <span>View All Specialists ({dynamicCareTeam.length})</span>
+                                        <ChevronRight size={14} />
+                                    </button>
+                                )}
                             </div>
 
                             {/* Care plan */}
@@ -3175,6 +3385,70 @@ export default function PatientDashboard() {
                                 {aptSubmitting ? "Confirming Appointment..." : "Confirm Appointment"}
                             </button>
                         </form>
+                    </div>
+                </div>
+            )}
+
+            {/* All Care Team Specialists Modal */}
+            {showAllCareTeamModal && (
+                <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(2, 44, 34, 0.75)", display: "flex", justifyContent: "center", alignItems: "center", zIndex: 1000, backdropFilter: "blur(4px)" }}>
+                    <div style={{ background: "#ffffff", borderRadius: "24px", border: "1px solid rgba(16,185,129,0.2)", padding: "32px", maxWidth: "680px", width: "100%", maxHeight: "85vh", margin: "20px", boxShadow: "0 20px 40px rgba(0,0,0,0.15)", display: "flex", flexDirection: "column" }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
+                            <div>
+                                <h3 style={{ fontSize: "20px", fontWeight: 800, color: "#064e3b" }}>Carelink Medical Care Team</h3>
+                                <p style={{ fontSize: "13px", color: "#059669", marginTop: "2px" }}>Browse all registered attending clinicians and book consultations</p>
+                            </div>
+                            <button onClick={() => setShowAllCareTeamModal(false)} style={{ background: "rgba(16,185,129,0.1)", border: "none", width: "32px", height: "32px", borderRadius: "10px", color: "#059669", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><X size={18} /></button>
+                        </div>
+
+                        <div style={{ flex: 1, overflowY: "auto", display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: "12px", paddingRight: "4px" }}>
+                            {dynamicCareTeam.map((doc) => (
+                                <div
+                                    key={doc.id}
+                                    style={{
+                                        padding: "16px",
+                                        borderRadius: "16px",
+                                        background: "rgba(236,253,245,0.6)",
+                                        border: "1px solid rgba(16,185,129,0.15)",
+                                        display: "flex",
+                                        alignItems: "center",
+                                        justifyContent: "space-between",
+                                        gap: "12px"
+                                    }}
+                                >
+                                    <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                                        <div style={{ width: "40px", height: "40px", borderRadius: "12px", background: doc.color, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: "16px" }}>
+                                            {doc.initial}
+                                        </div>
+                                        <div>
+                                            <div style={{ fontSize: "10.5px", textTransform: "uppercase", letterSpacing: "0.15em", color: "#059669", fontWeight: 700 }}>{doc.role}</div>
+                                            <div style={{ fontSize: "14px", fontWeight: 700, color: "#022c22", marginTop: "2px" }}>{doc.name}</div>
+                                            <div style={{ fontSize: "11px", color: "#64748b", marginTop: "2px" }}>{doc.availability}</div>
+                                        </div>
+                                    </div>
+                                    <button
+                                        onClick={() => {
+                                            setShowAllCareTeamModal(false);
+                                            setAptDoctorId(doc.id);
+                                            setShowAptModal(true);
+                                        }}
+                                        style={{
+                                            padding: "7px 12px",
+                                            background: "linear-gradient(135deg, #10b981, #059669)",
+                                            border: "none",
+                                            borderRadius: "10px",
+                                            color: "#ffffff",
+                                            fontSize: "12px",
+                                            fontWeight: 700,
+                                            cursor: "pointer",
+                                            whiteSpace: "nowrap"
+                                        }}
+                                    >
+                                        Book
+                                    </button>
+                                </div>
+                            ))}
+                        </div>
                     </div>
                 </div>
             )}

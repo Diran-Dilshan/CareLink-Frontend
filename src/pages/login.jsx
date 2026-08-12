@@ -257,7 +257,7 @@ export default function Login() {
                     width: 100%;
                     display: flex;
                     font-family: 'Inter', sans-serif;
-                    background-color: #eef8f0;
+                    background-color: #f1f8f5;
                     overflow: hidden;
                 }
 
@@ -267,7 +267,7 @@ export default function Login() {
                     flex: 1;
                     position: relative;
                     overflow: hidden;
-                    background: linear-gradient(145deg, #d1fae5 0%, #a7f3d0 40%, #6ee7b7 100%);
+                    background: linear-gradient(180deg, #042f2e 0%, #064e3b 55%, #022c22 100%);
                 }
 
                 @media (min-width: 1024px) { .login-left { display: flex; flex-direction: column; justify-content: space-between; padding: 48px; } }
@@ -275,21 +275,21 @@ export default function Login() {
                 .login-left-blob1 {
                     position: absolute; top: -80px; right: -80px;
                     width: 400px; height: 400px; border-radius: 50%;
-                    background: radial-gradient(circle, rgba(16,185,129,0.35) 0%, transparent 70%);
+                    background: radial-gradient(circle, rgba(16,185,129,0.25) 0%, transparent 70%);
                     filter: blur(60px);
                     animation: floatBlob 12s ease-in-out infinite;
                 }
                 .login-left-blob2 {
                     position: absolute; bottom: -60px; left: -60px;
                     width: 350px; height: 350px; border-radius: 50%;
-                    background: radial-gradient(circle, rgba(5,150,105,0.30) 0%, transparent 70%);
+                    background: radial-gradient(circle, rgba(13,148,136,0.30) 0%, transparent 70%);
                     filter: blur(60px);
                     animation: floatBlob 15s ease-in-out infinite reverse;
                 }
                 .login-left-blob3 {
                     position: absolute; top: 50%; left: 30%;
                     width: 250px; height: 250px; border-radius: 50%;
-                    background: radial-gradient(circle, rgba(110,231,183,0.25) 0%, transparent 70%);
+                    background: radial-gradient(circle, rgba(52,211,153,0.2) 0%, transparent 70%);
                     filter: blur(40px);
                     animation: floatBlob 10s ease-in-out infinite 3s;
                 }
@@ -308,84 +308,85 @@ export default function Login() {
                 .left-brand-icon {
                     width: 48px; height: 48px;
                     border-radius: 16px;
-                    background: rgba(255,255,255,0.7);
-                    border: 1.5px solid rgba(16,185,129,0.4);
+                    background: rgba(255,255,255,0.12);
+                    border: 1.5px solid rgba(52,211,153,0.35);
                     display: flex; align-items: center; justify-content: center;
-                    color: #059669;
-                    box-shadow: 0 4px 16px rgba(16,185,129,0.2);
+                    color: #34d399;
+                    box-shadow: 0 4px 16px rgba(0,0,0,0.25);
+                    backdrop-filter: blur(8px);
                 }
                 .left-brand-name {
-                    font-size: 22px; font-weight: 800; color: #064e3b;
+                    font-size: 22px; font-weight: 800; color: #ffffff;
                     letter-spacing: -0.5px;
                 }
                 .left-brand-tag {
                     font-size: 11px; text-transform: uppercase;
-                    letter-spacing: 0.22em; color: #065f46; margin-top: 2px;
+                    letter-spacing: 0.22em; color: #a7f3d0; margin-top: 2px;
                 }
 
                 .left-hero { position: relative; z-index: 2; }
                 .left-hero h2 {
                     font-size: 38px; font-weight: 800; line-height: 1.15;
-                    color: #022c22; letter-spacing: -1px;
+                    color: #ffffff; letter-spacing: -1px;
                 }
                 .left-hero h2 em {
                     font-style: normal;
-                    background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+                    background: linear-gradient(135deg, #34d399 0%, #10b981 100%);
                     -webkit-background-clip: text; -webkit-text-fill-color: transparent;
                     background-clip: text;
                 }
                 .left-hero p {
                     margin-top: 16px; font-size: 15px; line-height: 1.7;
-                    color: #065f46; max-width: 380px;
+                    color: #d1fae5; max-width: 380px;
                 }
 
                 .left-features { position: relative; z-index: 2; display: flex; flex-direction: column; gap: 12px; }
                 .left-feature-pill {
                     display: inline-flex; align-items: center; gap: 10px;
-                    background: rgba(255,255,255,0.65);
-                    border: 1px solid rgba(16,185,129,0.25);
+                    background: rgba(6,78,59,0.55);
+                    border: 1px solid rgba(52,211,153,0.25);
                     border-radius: 100px;
                     padding: 10px 18px;
-                    font-size: 13.5px; font-weight: 500; color: #065f46;
+                    font-size: 13.5px; font-weight: 500; color: #ecfdf5;
                     backdrop-filter: blur(8px);
                     width: fit-content;
                     transition: background 0.2s, transform 0.2s;
                 }
-                .left-feature-pill:hover { background: rgba(255,255,255,0.85); transform: translateX(4px); }
+                .left-feature-pill:hover { background: rgba(6,78,59,0.85); transform: translateX(4px); }
                 .left-feature-icon {
                     width: 28px; height: 28px; border-radius: 8px;
-                    background: rgba(16,185,129,0.15);
+                    background: rgba(52,211,153,0.2);
                     display: flex; align-items: center; justify-content: center;
-                    color: #059669;
+                    color: #34d399;
                 }
 
                 /* Floating card decoration */
                 .left-card-deco {
                     position: absolute; bottom: 100px; right: 40px; z-index: 2;
-                    background: rgba(255,255,255,0.7);
-                    border: 1px solid rgba(16,185,129,0.25);
+                    background: rgba(4,47,46,0.8);
+                    border: 1px solid rgba(52,211,153,0.25);
                     border-radius: 20px;
                     padding: 18px 22px;
                     backdrop-filter: blur(12px);
-                    box-shadow: 0 8px 32px rgba(16,185,129,0.12);
+                    box-shadow: 0 12px 36px rgba(0,0,0,0.3);
                     animation: cardFloat 6s ease-in-out infinite;
                 }
                 @keyframes cardFloat {
                     0%, 100% { transform: translateY(0); }
                     50%       { transform: translateY(-8px); }
                 }
-                .left-card-deco-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.2em; color: #065f46; }
-                .left-card-deco-value { font-size: 22px; font-weight: 700; color: #022c22; margin-top: 4px; }
-                .left-card-deco-sub   { font-size: 12px; color: #059669; margin-top: 2px; }
+                .left-card-deco-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.2em; color: #a7f3d0; }
+                .left-card-deco-value { font-size: 22px; font-weight: 700; color: #ffffff; margin-top: 4px; }
+                .left-card-deco-sub   { font-size: 12px; color: #34d399; margin-top: 2px; }
                 .left-card-deco-bar {
                     margin-top: 12px;
                     height: 6px; width: 140px;
-                    background: rgba(16,185,129,0.15);
+                    background: rgba(255,255,255,0.15);
                     border-radius: 100px; overflow: hidden;
                 }
                 .left-card-deco-fill {
                     height: 100%; width: 96%;
-                    background: linear-gradient(90deg, #10b981, #059669);
+                    background: linear-gradient(90deg, #34d399, #059669);
                     border-radius: 100px;
                 }
 
