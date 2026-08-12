@@ -1,580 +1,37 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../services/api";
 import {
-    LayoutDashboard, Users, UploadCloud, BrainCircuit, ClipboardList,
-    LogOut, Search, Plus, Check, X, Activity, FileText, AlertTriangle,
-    HeartPulse, Clock, FileSpreadsheet, Eye, UserMinus, ShieldAlert,
-    Stethoscope, Zap, ChevronRight, Bell, TrendingUp, UserRound,
-    Calendar, Download
+    Activity,
+    Users,
+    Stethoscope,
+    CalendarClock,
+    ShieldAlert,
+    LogOut,
+    HeartPulse,
+    Clock,
+    FileText,
+    RefreshCw,
+    X,
+    Search,
+    Menu,
+    PanelLeftClose,
+    PanelLeft,
+    Bell,
+    Sparkles,
+    Check,
+    Edit3,
+    ChevronRight,
+    UserRound,
+    Plus,
+    Eye,
+    Pill,
+    UploadCloud,
+    BrainCircuit,
+    ClipboardList,
+    ExternalLink,
+    LayoutDashboard
 } from "lucide-react";
-
-/* ─── Inline CSS (light emerald theme — matches Patient Dashboard) ─── */
-const css = `
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
-
-* { box-sizing: border-box; margin: 0; padding: 0; }
-
-.dd-root {
-    display: flex;
-    height: 100vh;
-    width: 100vw;
-    overflow: hidden;
-    background: #eef8f0;
-    font-family: 'Inter', sans-serif;
-    color: #022c22;
-    position: fixed;
-    inset: 0;
-}
-
-/* ── Ambient background ── */
-.dd-bg {
-    position: fixed; inset: 0; pointer-events: none; z-index: 0;
-    overflow: hidden;
-}
-.dd-bg-blob {
-    position: absolute;
-    border-radius: 50%;
-    filter: blur(80px);
-    pointer-events: none;
-}
-.dd-bg-blob-1 { width: 500px; height: 500px; background: radial-gradient(circle, rgba(16,185,129,0.18) 0%, transparent 70%); top: -120px; left: -120px; animation: blobFloat 18s ease-in-out infinite; }
-.dd-bg-blob-2 { width: 480px; height: 480px; background: radial-gradient(circle, rgba(59,130,246,0.12) 0%, transparent 70%); bottom: -100px; right: -100px; animation: blobFloat 22s ease-in-out infinite reverse; }
-.dd-bg-blob-3 { width: 360px; height: 360px; background: radial-gradient(circle, rgba(139,92,246,0.08) 0%, transparent 70%); top: 40%; left: 50%; animation: blobFloat 15s ease-in-out infinite 4s; }
-@keyframes blobFloat {
-    0%, 100% { transform: translate(0,0) scale(1); }
-    33% { transform: translate(30px,-40px) scale(1.06); }
-    66% { transform: translate(-20px,20px) scale(0.96); }
-}
-
-/* ── Sidebar ── */
-.dd-sidebar {
-    width: 260px;
-    min-width: 260px;
-    height: 100vh;
-    background: rgba(255,255,255,0.92);
-    border-right: 1px solid rgba(16,185,129,0.15);
-    display: flex;
-    flex-direction: column;
-    padding: 24px 16px;
-    z-index: 20;
-    position: relative;
-    backdrop-filter: blur(16px);
-    box-shadow: 4px 0 24px rgba(16,185,129,0.06);
-}
-.dd-sidebar::after {
-    content: '';
-    position: absolute;
-    top: 0; right: 0; bottom: 0;
-    width: 1px;
-    background: linear-gradient(180deg, transparent, rgba(16,185,129,0.25), transparent);
-}
-
-.dd-brand {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 4px 8px;
-    margin-bottom: 28px;
-}
-.dd-brand-icon {
-    width: 40px; height: 40px;
-    background: linear-gradient(135deg, #10b981, #059669);
-    border-radius: 13px;
-    display: flex; align-items: center; justify-content: center;
-    color: #fff;
-    box-shadow: 0 4px 14px rgba(16,185,129,0.32);
-    animation: ddPulse 3s ease-in-out infinite;
-}
-@keyframes ddPulse {
-    0%, 100% { box-shadow: 0 4px 14px rgba(16,185,129,0.32); }
-    50% { box-shadow: 0 4px 22px rgba(16,185,129,0.5); }
-}
-.dd-brand-name { font-size: 17px; font-weight: 800; color: #022c22; letter-spacing: -0.3px; }
-.dd-brand-sub { font-size: 9px; color: #059669; text-transform: uppercase; letter-spacing: 0.22em; font-weight: 700; margin-top: 1px; }
-
-/* Doctor profile card */
-.dd-doc-card {
-    background: linear-gradient(135deg, rgba(209,250,229,0.7), rgba(255,255,255,0.8));
-    border: 1px solid rgba(16,185,129,0.2);
-    border-radius: 18px;
-    padding: 14px 16px;
-    margin-bottom: 28px;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    position: relative;
-    overflow: hidden;
-    box-shadow: 0 4px 16px rgba(16,185,129,0.08);
-}
-.dd-doc-card::before {
-    content: '';
-    position: absolute;
-    top: 0; left: 0; right: 0; height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(16,185,129,0.4), transparent);
-}
-.dd-doc-avatar {
-    width: 42px; height: 42px;
-    border-radius: 50%;
-    background: linear-gradient(135deg, #10b981, #059669);
-    display: flex; align-items: center; justify-content: center;
-    font-weight: 800; font-size: 14px; color: #fff;
-    position: relative; flex-shrink: 0;
-    box-shadow: 0 4px 12px rgba(16,185,129,0.35);
-}
-.dd-doc-online {
-    position: absolute; bottom: 1px; right: 1px;
-    width: 10px; height: 10px;
-    background: #10b981; border-radius: 50%;
-    border: 2px solid #fff;
-    box-shadow: 0 0 6px rgba(16,185,129,0.7);
-    animation: ddOnlinePulse 2s ease-in-out infinite;
-}
-@keyframes ddOnlinePulse {
-    0%, 100% { box-shadow: 0 0 6px rgba(16,185,129,0.7); }
-    50% { box-shadow: 0 0 12px rgba(16,185,129,1); }
-}
-.dd-doc-name { font-size: 13px; font-weight: 700; color: #022c22; }
-.dd-doc-role { font-size: 10px; color: #6b7280; margin-top: 2px; font-weight: 500; }
-.dd-doc-badge {
-    margin-left: auto;
-    background: rgba(16,185,129,0.12);
-    border: 1px solid rgba(16,185,129,0.22);
-    border-radius: 8px; padding: 3px 8px;
-    font-size: 9px; font-weight: 700; color: #059669;
-    text-transform: uppercase; letter-spacing: 0.12em;
-}
-
-/* Nav items */
-.dd-nav { display: flex; flex-direction: column; gap: 4px; flex: 1; }
-.dd-nav-item {
-    display: flex; align-items: center; gap: 11px;
-    padding: 11px 14px; border-radius: 14px;
-    font-size: 13px; font-weight: 600; cursor: pointer;
-    border: 1px solid transparent; transition: all 0.22s;
-    color: #065f46; background: none; width: 100%; text-align: left;
-    position: relative;
-}
-.dd-nav-item:hover {
-    color: #022c22;
-    background: rgba(16,185,129,0.07);
-    border-color: rgba(16,185,129,0.12);
-}
-.dd-nav-item.active {
-    background: linear-gradient(135deg, rgba(16,185,129,0.14), rgba(5,150,105,0.08));
-    border-color: rgba(16,185,129,0.22);
-    color: #059669;
-    box-shadow: 0 4px 14px rgba(16,185,129,0.1);
-}
-.dd-nav-item.active::before {
-    content: ''; position: absolute;
-    left: 0; top: 18%; bottom: 18%; width: 3px;
-    background: linear-gradient(180deg, #10b981, #059669);
-    border-radius: 0 3px 3px 0;
-}
-.dd-nav-badge {
-    margin-left: auto; min-width: 20px; height: 20px;
-    border-radius: 10px; padding: 0 6px;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 10px; font-weight: 800;
-}
-.dd-nav-badge.red { background: rgba(239,68,68,0.1); color: #dc2626; border: 1px solid rgba(239,68,68,0.2); animation: ddBadgePulse 1.5s ease-in-out infinite; }
-.dd-nav-badge.blue { background: rgba(99,102,241,0.1); color: #4f46e5; border: 1px solid rgba(99,102,241,0.2); }
-.dd-nav-badge.cyan { background: rgba(16,185,129,0.12); color: #059669; border: 1px solid rgba(16,185,129,0.2); }
-@keyframes ddBadgePulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
-
-.dd-signout {
-    display: flex; align-items: center; gap: 11px;
-    padding: 11px 14px; border-radius: 14px;
-    font-size: 13px; font-weight: 600;
-    cursor: pointer; border: none; background: none;
-    color: #94a3b8; margin-top: 8px; transition: all 0.2s;
-    width: 100%; text-align: left;
-}
-.dd-signout:hover { color: #dc2626; background: rgba(239,68,68,0.06); }
-
-/* ── Main area ── */
-.dd-main {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    position: relative;
-    z-index: 10;
-}
-
-/* Top header */
-.dd-header {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 18px 32px;
-    background: rgba(255,255,255,0.88);
-    border-bottom: 1px solid rgba(16,185,129,0.12);
-    backdrop-filter: blur(16px);
-    flex-shrink: 0; position: relative; overflow: hidden;
-    box-shadow: 0 1px 0 rgba(16,185,129,0.08), 0 4px 16px rgba(16,185,129,0.04);
-}
-.dd-header-ecg {
-    position: absolute; bottom: 0; left: 0; right: 0; height: 2px;
-    background: linear-gradient(90deg, transparent, rgba(16,185,129,0.5), rgba(5,150,105,0.4), transparent);
-    animation: ddEcgScan 3s linear infinite;
-}
-@keyframes ddEcgScan {
-    0% { opacity: 0.4; } 50% { opacity: 1; } 100% { opacity: 0.4; }
-}
-.dd-header-left h2 { font-size: 18px; font-weight: 800; color: #022c22; letter-spacing: -0.3px; }
-.dd-header-left p { font-size: 11px; color: #059669; margin-top: 3px; font-weight: 500; }
-.dd-header-right { display: flex; align-items: center; gap: 12px; }
-.dd-ai-pill {
-    display: flex; align-items: center; gap: 8px;
-    padding: 8px 16px;
-    background: rgba(255,255,255,0.75);
-    border: 1px solid rgba(16,185,129,0.22);
-    border-radius: 100px;
-    font-size: 12px; font-weight: 600; color: #059669;
-    box-shadow: 0 2px 8px rgba(16,185,129,0.1);
-}
-.dd-ai-dot {
-    width: 7px; height: 7px; background: #10b981; border-radius: 50%;
-    animation: ddAiPulse 2s ease-in-out infinite;
-    box-shadow: 0 0 6px rgba(16,185,129,0.7);
-}
-@keyframes ddAiPulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.3); opacity: 0.6; } }
-.dd-header-doc {
-    display: flex; align-items: center; gap: 10px;
-    padding: 8px 14px;
-    background: rgba(255,255,255,0.75);
-    border: 1px solid rgba(16,185,129,0.18);
-    border-radius: 14px;
-    box-shadow: 0 2px 8px rgba(16,185,129,0.06);
-}
-.dd-header-avatar {
-    width: 32px; height: 32px;
-    background: linear-gradient(135deg, #10b981, #059669);
-    border-radius: 50%;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 11px; font-weight: 800; color: #fff;
-}
-.dd-header-doc-name { font-size: 12px; font-weight: 700; color: #022c22; }
-.dd-header-doc-role { font-size: 10px; color: #6b7280; }
-
-/* ── Scrollable content ── */
-.dd-content {
-    flex: 1; overflow-y: auto; padding: 28px 32px;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(16,185,129,0.2) transparent;
-}
-.dd-content::-webkit-scrollbar { width: 5px; }
-.dd-content::-webkit-scrollbar-thumb { background: rgba(16,185,129,0.2); border-radius: 5px; }
-
-/* ── Stat cards ── */
-.dd-stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
-@media (max-width: 1280px) { .dd-stats-row { grid-template-columns: repeat(2, 1fr); } }
-@media (max-width: 640px) { .dd-stats-row { grid-template-columns: 1fr; } }
-
-.dd-stat-card {
-    background: rgba(255,255,255,0.88);
-    border: 1px solid rgba(16,185,129,0.12);
-    border-radius: 20px;
-    padding: 20px;
-    display: flex; flex-direction: column; gap: 12px;
-    position: relative; overflow: hidden;
-    transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
-    cursor: default;
-    box-shadow: 0 2px 8px rgba(16,185,129,0.05);
-    backdrop-filter: blur(10px);
-}
-.dd-stat-card:hover {
-    transform: translateY(-2px);
-    border-color: rgba(16,185,129,0.25);
-    box-shadow: 0 8px 28px rgba(16,185,129,0.12);
-}
-.dd-stat-card-glow {
-    position: absolute;
-    top: -30px; right: -30px;
-    width: 100px; height: 100px;
-    border-radius: 50%;
-    filter: blur(30px);
-    opacity: 0.15;
-}
-.dd-stat-top { display: flex; align-items: flex-start; justify-content: space-between; }
-.dd-stat-icon {
-    width: 38px; height: 38px;
-    border-radius: 11px;
-    display: flex; align-items: center; justify-content: center;
-    flex-shrink: 0;
-}
-.dd-stat-label { font-size: 10px; color: #6b7280; text-transform: uppercase; letter-spacing: 0.18em; font-weight: 700; }
-.dd-stat-val { font-size: 30px; font-weight: 900; color: #022c22; letter-spacing: -1px; margin-top: 6px; line-height: 1; }
-.dd-stat-desc { font-size: 11px; color: #059669; font-weight: 500; }
-
-/* ── Panels ── */
-.dd-panel {
-    background: rgba(255,255,255,0.9);
-    border: 1px solid rgba(16,185,129,0.12);
-    border-radius: 22px; padding: 24px;
-    backdrop-filter: blur(12px);
-    position: relative; overflow: hidden;
-    box-shadow: 0 2px 8px rgba(16,185,129,0.05), 0 8px 24px rgba(16,185,129,0.04);
-}
-.dd-panel-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 20px;
-}
-.dd-panel-title { font-size: 15px; font-weight: 700; color: #022c22; display: flex; align-items: center; gap: 9px; }
-.dd-panel-sub { font-size: 11px; color: #6b7280; margin-top: 3px; }
-.dd-panel-link {
-    font-size: 12px; font-weight: 600; color: #059669;
-    background: none; border: none; cursor: pointer;
-    display: flex; align-items: center; gap: 4px; transition: color 0.2s;
-}
-.dd-panel-link:hover { color: #10b981; }
-
-/* ── 2-col layout ── */
-.dd-grid-2-1 { display: grid; grid-template-columns: 1fr 340px; gap: 20px; }
-@media (max-width: 1280px) { .dd-grid-2-1 { grid-template-columns: 1fr; } }
-
-.dd-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
-@media (max-width: 1280px) { .dd-grid-3 { grid-template-columns: repeat(2, 1fr); } }
-@media (max-width: 768px) { .dd-grid-3 { grid-template-columns: 1fr; } }
-
-.dd-grid-1-2 { display: grid; grid-template-columns: 320px 1fr; gap: 20px; }
-@media (max-width: 1280px) { .dd-grid-1-2 { grid-template-columns: 1fr; } }
-
-/* ── Table ── */
-.dd-table { width: 100%; border-collapse: collapse; }
-.dd-table thead tr { border-bottom: 1px solid rgba(16,185,129,0.1); }
-.dd-table th {
-    font-size: 10px; text-transform: uppercase; letter-spacing: 0.18em;
-    color: #6b7280; font-weight: 700;
-    padding: 0 12px 14px 0; text-align: left;
-}
-.dd-table tbody tr { border-bottom: 1px solid rgba(16,185,129,0.06); transition: background 0.15s; }
-.dd-table tbody tr:hover { background: rgba(16,185,129,0.04); }
-.dd-table td { padding: 13px 12px 13px 0; font-size: 13px; vertical-align: middle; }
-
-/* ── Patient card ── */
-.dd-patient-card {
-    background: rgba(255,255,255,0.92);
-    border: 1px solid rgba(16,185,129,0.12);
-    border-radius: 20px; padding: 20px;
-    display: flex; flex-direction: column; gap: 14px;
-    transition: all 0.22s; position: relative; overflow: hidden;
-    box-shadow: 0 2px 8px rgba(16,185,129,0.05);
-}
-.dd-patient-card:hover {
-    border-color: rgba(16,185,129,0.28);
-    box-shadow: 0 8px 28px rgba(16,185,129,0.12);
-    transform: translateY(-1px);
-}
-.dd-patient-card::before {
-    content: ''; position: absolute;
-    top: 0; left: 0; right: 0; height: 2px;
-    background: linear-gradient(90deg, #10b981, #059669);
-    opacity: 0; transition: opacity 0.22s;
-}
-.dd-patient-card:hover::before { opacity: 1; }
-.dd-patient-id { font-size: 9px; font-weight: 700; color: #059669; text-transform: uppercase; letter-spacing: 0.2em; font-family: monospace; }
-.dd-patient-name { font-size: 15px; font-weight: 700; color: #022c22; margin-top: 3px; }
-.dd-patient-status-badge { font-size: 10px; font-weight: 700; padding: 3px 10px; border-radius: 50px; text-transform: uppercase; letter-spacing: 0.08em; }
-.dd-patient-status-badge.active { background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.22); color: #059669; }
-.dd-patient-status-badge.discharged { background: rgba(107,114,128,0.1); border: 1px solid rgba(107,114,128,0.18); color: #6b7280; }
-.dd-patient-divider { border: none; border-top: 1px solid rgba(16,185,129,0.1); }
-.dd-patient-meta-label { font-size: 9px; color: #6b7280; text-transform: uppercase; letter-spacing: 0.14em; font-weight: 700; }
-.dd-patient-meta-val { font-size: 12px; color: #022c22; font-weight: 600; margin-top: 3px; }
-.dd-patient-warn {
-    display: flex; align-items: flex-start; gap: 8px;
-    background: rgba(254,242,242,0.85);
-    border: 1px solid rgba(239,68,68,0.18);
-    border-radius: 12px; padding: 10px 12px;
-    font-size: 11px; color: #b91c1c; line-height: 1.5;
-}
-.dd-patient-actions { display: flex; gap: 8px; }
-.dd-btn-sm {
-    flex: 1; padding: 9px 14px; border-radius: 12px;
-    font-size: 12px; font-weight: 700; cursor: pointer;
-    transition: all 0.2s; border: none;
-    display: flex; align-items: center; justify-content: center; gap: 6px;
-    font-family: 'Inter', sans-serif;
-}
-.dd-btn-ghost { background: rgba(255,255,255,0.85); border: 1px solid rgba(16,185,129,0.15); color: #065f46; }
-.dd-btn-ghost:hover { background: rgba(16,185,129,0.07); border-color: rgba(16,185,129,0.25); color: #022c22; }
-.dd-btn-primary { background: linear-gradient(135deg, #10b981, #059669); color: #fff; box-shadow: 0 4px 14px rgba(16,185,129,0.3); }
-.dd-btn-primary:hover { box-shadow: 0 6px 20px rgba(16,185,129,0.45); transform: translateY(-1px); }
-.dd-btn-danger { background: rgba(254,242,242,0.85); border: 1px solid rgba(239,68,68,0.2); color: #dc2626; }
-.dd-btn-danger:hover { background: rgba(239,68,68,0.12); }
-
-/* ── Inputs ── */
-.dd-input, .dd-select, .dd-textarea {
-    width: 100%; background: rgba(255,255,255,0.88);
-    border: 1px solid rgba(16,185,129,0.15);
-    border-radius: 12px; padding: 11px 14px;
-    font-size: 13px; color: #022c22; outline: none;
-    font-family: 'Inter', sans-serif;
-    transition: border-color 0.2s, box-shadow 0.2s;
-}
-.dd-input:focus, .dd-select:focus, .dd-textarea:focus {
-    border-color: #10b981;
-    box-shadow: 0 0 0 4px rgba(16,185,129,0.1);
-}
-.dd-input::placeholder { color: #9ca3af; }
-.dd-textarea { resize: vertical; min-height: 90px; }
-.dd-label { font-size: 11px; font-weight: 700; color: #065f46; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 6px; display: block; }
-.dd-input-group { display: flex; flex-direction: column; gap: 6px; }
-.dd-search-wrap { position: relative; }
-.dd-search-wrap .dd-input { padding-left: 40px; }
-.dd-search-icon { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: #9ca3af; pointer-events: none; }
-
-.dd-btn-lg {
-    display: flex; align-items: center; justify-content: center; gap: 8px;
-    padding: 12px 22px; border-radius: 14px;
-    font-size: 13px; font-weight: 700; cursor: pointer;
-    transition: all 0.2s; border: none;
-    font-family: 'Inter', sans-serif;
-}
-.dd-btn-lg.primary { background: linear-gradient(135deg, #10b981, #059669); color: #fff; box-shadow: 0 4px 16px rgba(16,185,129,0.3); }
-.dd-btn-lg.primary:hover { box-shadow: 0 6px 24px rgba(16,185,129,0.45); transform: translateY(-1px); }
-.dd-btn-lg.ghost { background: rgba(255,255,255,0.85); border: 1px solid rgba(16,185,129,0.18); color: #065f46; }
-.dd-btn-lg.ghost:hover { background: rgba(16,185,129,0.07); color: #022c22; }
-
-/* ── Alert card (nurse escalation) ── */
-.dd-alert-card {
-    background: rgba(254,242,242,0.85);
-    border: 1px solid rgba(239,68,68,0.2);
-    border-radius: 18px; padding: 18px;
-    display: flex; flex-direction: column; gap: 12px;
-    position: relative; overflow: hidden;
-    animation: ddAlertGlow 2.5s ease-in-out infinite;
-    box-shadow: 0 4px 16px rgba(239,68,68,0.08);
-}
-@keyframes ddAlertGlow {
-    0%, 100% { box-shadow: 0 4px 16px rgba(239,68,68,0.08); }
-    50% { box-shadow: 0 4px 24px rgba(239,68,68,0.16); }
-}
-.dd-alert-card::before {
-    content: ''; position: absolute;
-    top: 0; left: 0; bottom: 0; width: 3px;
-    background: linear-gradient(180deg, #ef4444, #f97316);
-}
-.dd-vitals-box {
-    background: rgba(255,255,255,0.9);
-    border: 1px solid rgba(16,185,129,0.15);
-    border-radius: 10px; padding: 10px 14px;
-    font-family: monospace; font-size: 12px; color: #059669; letter-spacing: 0.03em;
-}
-
-/* ── AI Diagnostics ── */
-.dd-gauge-bar {
-    width: 100%; height: 5px;
-    background: rgba(16,185,129,0.08);
-    border-radius: 5px; overflow: hidden;
-}
-.dd-gauge-fill { height: 100%; border-radius: 5px; transition: width 0.6s ease; }
-
-/* ── Upload drop zone ── */
-.dd-dropzone {
-    border: 2px dashed rgba(16,185,129,0.22);
-    border-radius: 16px; padding: 32px;
-    display: flex; flex-direction: column;
-    align-items: center; justify-content: center;
-    gap: 10px; text-align: center;
-    background: rgba(236,253,245,0.4);
-    transition: border-color 0.2s, background 0.2s; cursor: pointer;
-}
-.dd-dropzone:hover { border-color: rgba(16,185,129,0.45); background: rgba(236,253,245,0.7); }
-.dd-dropzone.has-file { border-color: rgba(16,185,129,0.4); background: rgba(236,253,245,0.6); }
-.dd-dropzone-icon { color: #a7f3d0; transition: color 0.2s; }
-.dd-dropzone:hover .dd-dropzone-icon { color: #059669; }
-
-/* ── Modal ── */
-.dd-modal-overlay {
-    position: fixed; inset: 0;
-    background: rgba(2,44,34,0.4);
-    backdrop-filter: blur(12px); z-index: 100;
-    display: flex; align-items: center; justify-content: center;
-    padding: 20px; animation: ddFadeIn 0.2s ease;
-}
-@keyframes ddFadeIn { from { opacity: 0; } to { opacity: 1; } }
-.dd-modal {
-    background: #fff;
-    border: 1px solid rgba(16,185,129,0.18);
-    border-radius: 26px; padding: 32px;
-    width: 100%; max-width: 560px;
-    max-height: 90vh; overflow-y: auto;
-    position: relative;
-    animation: ddSlideUp 0.3s cubic-bezier(0.22,1,0.36,1);
-    box-shadow: 0 24px 60px rgba(16,185,129,0.15), 0 4px 16px rgba(0,0,0,0.08);
-}
-@keyframes ddSlideUp { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
-.dd-modal-title { font-size: 18px; font-weight: 800; color: #022c22; display: flex; align-items: center; gap: 10px; margin-bottom: 24px; }
-.dd-modal-close {
-    position: absolute; top: 20px; right: 20px;
-    background: rgba(16,185,129,0.08);
-    border: 1px solid rgba(16,185,129,0.15);
-    border-radius: 10px; width: 32px; height: 32px;
-    display: flex; align-items: center; justify-content: center;
-    color: #059669; cursor: pointer; transition: all 0.2s;
-}
-.dd-modal-close:hover { color: #dc2626; background: rgba(239,68,68,0.08); border-color: rgba(239,68,68,0.18); }
-.dd-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.dd-form-row.full { grid-template-columns: 1fr; }
-
-/* ── Toast ── */
-.dd-toast {
-    position: fixed; bottom: 28px; right: 28px;
-    padding: 14px 22px; border-radius: 16px;
-    font-size: 13px; font-weight: 600; z-index: 200;
-    display: flex; align-items: center; gap: 10px;
-    animation: ddToastIn 0.35s cubic-bezier(0.22,1,0.36,1);
-    max-width: 380px; box-shadow: 0 8px 32px rgba(0,0,0,0.1);
-    font-family: 'Inter', sans-serif;
-}
-@keyframes ddToastIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
-.dd-toast.success { background: rgba(236,253,245,0.96); border: 1px solid rgba(16,185,129,0.3); color: #059669; }
-.dd-toast.error { background: rgba(254,242,242,0.96); border: 1px solid rgba(239,68,68,0.25); color: #dc2626; }
-.dd-toast.info { background: rgba(239,246,255,0.96); border: 1px solid rgba(59,130,246,0.22); color: #1d4ed8; }
-
-/* ── Empty state ── */
-.dd-empty {
-    display: flex; flex-direction: column;
-    align-items: center; justify-content: center;
-    padding: 48px 24px; text-align: center; gap: 12px;
-}
-.dd-empty-icon { color: #a7f3d0; }
-.dd-empty-title { font-size: 14px; font-weight: 700; color: #065f46; }
-.dd-empty-sub { font-size: 12px; color: #9ca3af; line-height: 1.6; }
-
-.dd-badge {
-    display: inline-flex; align-items: center; gap: 5px;
-    font-size: 10px; font-weight: 700; padding: 4px 10px;
-    border-radius: 50px; text-transform: uppercase; letter-spacing: 0.08em;
-}
-.dd-badge.green { background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.2); color: #059669; }
-.dd-badge.red { background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.18); color: #dc2626; }
-.dd-badge.blue { background: rgba(99,102,241,0.08); border: 1px solid rgba(99,102,241,0.18); color: #4f46e5; }
-.dd-badge.amber { background: rgba(245,158,11,0.08); border: 1px solid rgba(245,158,11,0.18); color: #b45309; }
-.dd-badge.cyan { background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.2); color: #059669; }
-.dd-badge-dot { width: 6px; height: 6px; border-radius: 50%; }
-.dd-badge.green .dd-badge-dot { background: #10b981; }
-.dd-badge.red .dd-badge-dot { background: #ef4444; animation: ddBadgePulse 1.5s infinite; }
-.dd-badge.cyan .dd-badge-dot { background: #10b981; }
-
-/* ── Divider ── */
-.dd-divider { border: none; border-top: 1px solid rgba(16,185,129,0.1); margin: 20px 0; }
-
-/* Entrance animation */
-.dd-enter { animation: ddEnter 0.35s cubic-bezier(0.22,1,0.36,1); }
-@keyframes ddEnter {
-    from { opacity: 0; transform: translateY(12px); }
-    to { opacity: 1; transform: translateY(0); }
-}
-
-/* Separator title */
-.dd-sep { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
-.dd-sep-line { flex: 1; height: 1px; background: rgba(16,185,129,0.1); }
-.dd-sep-label { font-size: 10px; color: #059669; text-transform: uppercase; letter-spacing: 0.2em; font-weight: 700; white-space: nowrap; }
-`;
 
 export default function DoctorDashboard() {
     const navigate = useNavigate();
@@ -582,8 +39,15 @@ export default function DoctorDashboard() {
     const [searchQuery, setSearchQuery] = useState("");
     const [selectedPatient, setSelectedPatient] = useState(null);
     const [showRegisterModal, setShowRegisterModal] = useState(false);
+    const [loading, setLoading] = useState(true);
+    const [refreshing, setRefreshing] = useState(false);
 
-    // Logged-in doctor profile (populated from auth/profile)
+    // Modern layout state
+    const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+    const [currentTime, setCurrentTime] = useState(new Date());
+
+    // Logged-in doctor profile
     const [doctorProfile, setDoctorProfile] = useState({ name: "", specialization: "", initials: "" });
     const [profileForm, setProfileForm] = useState({ name: "", specialization: "", licenseNumber: "", phone: "", availability: "" });
     const [savingDoctorProfile, setSavingDoctorProfile] = useState(false);
@@ -597,20 +61,19 @@ export default function DoctorDashboard() {
     const [uploadForm, setUploadForm] = useState({
         patientId: "", name: "", type: "Lab Report", fileSize: "1.5 MB"
     });
+    const [uploadFile, setUploadFile] = useState(null);
 
-    // Patients (populated from API)
+    // Data lists
     const [patients, setPatients] = useState([]);
-    // Reports (populated from API)
     const [reports, setReports] = useState([]);
-    // AI Analysis/Predictions (populated from API)
     const [aiAnalysis, setAiAnalysis] = useState({});
-    // Nurse Logs (populated from API)
     const [nurseLogs, setNurseLogs] = useState([]);
-    // Scheduled Doctor Appointments & Uploaded Patient Reports
     const [doctorAppointments, setDoctorAppointments] = useState([]);
-    // Available Approved Nurses (populated from API)
     const [availableNurses, setAvailableNurses] = useState([]);
+
+    // Admission Modal state
     const [showAdmissionModal, setShowAdmissionModal] = useState(false);
+    const [orderingAdmission, setOrderingAdmission] = useState(false);
     const [admissionForm, setAdmissionForm] = useState({
         patientId: "",
         patientName: "",
@@ -620,21 +83,31 @@ export default function DoctorDashboard() {
         admissionReason: ""
     });
 
-    const handleLogout = () => {
-        localStorage.removeItem("token");
-        localStorage.removeItem("user");
-        navigate("/login", { replace: true });
-    };
+    // Prescription Modal state
+    const [showPrescriptionModal, setShowPrescriptionModal] = useState(false);
+    const [prescTargetApt, setPrescTargetApt] = useState(null);
+    const [prescMedicines, setPrescMedicines] = useState("");
+    const [prescDosageInstructions, setPrescDosageInstructions] = useState("");
+    const [prescSubmitting, setPrescSubmitting] = useState(false);
 
-    const [uploadFile, setUploadFile] = useState(null);
+    // Edit Patient Bio state
+    const [editPatient, setEditPatient] = useState({
+        room: "", diagnosis: "", allergies: "", warnings: "", history: "", wellbeingStatus: "Stable", healthSummary: ""
+    });
+    const [modalSubTab, setModalSubTab] = useState("history"); // "history" or "edit"
+
+    // Toast state
     const [toast, setToast] = useState(null);
     const showToast = (message, type = "info") => {
         setToast({ message, type });
         setTimeout(() => setToast(null), 5000);
     };
-    const [editPatient, setEditPatient] = useState({
-        room: "", diagnosis: "", allergies: "", warnings: "", history: "", wellbeingStatus: "Stable", healthSummary: ""
-    });
+
+    // Live clock timer
+    useEffect(() => {
+        const timer = setInterval(() => setCurrentTime(new Date()), 1000);
+        return () => clearInterval(timer);
+    }, []);
 
     useEffect(() => {
         if (selectedPatient) {
@@ -650,39 +123,22 @@ export default function DoctorDashboard() {
         }
     }, [selectedPatient]);
 
-    const handleUpdatePatientBio = async (e) => {
-        e.preventDefault();
-        try {
-            const res = await api.put(`/patients/${selectedPatient.id}`, {
-                room: editPatient.room,
-                diagnosis: editPatient.diagnosis,
-                allergies: editPatient.allergies,
-                warnings: editPatient.warnings,
-                medicalHistory: editPatient.history,
-                wellbeingStatus: editPatient.wellbeingStatus,
-                healthSummary: editPatient.healthSummary
-            });
-            if (res.data?.success) {
-                showToast("Patient chart updated successfully!", "success");
-                setSelectedPatient(null);
-                fetchDoctorData();
-            }
-        } catch (err) {
-            console.error("Failed to update patient bio:", err);
-            showToast("Error updating chart: " + err.message, "error");
-        }
+    const handleLogout = () => {
+        localStorage.removeItem("token");
+        localStorage.removeItem("user");
+        navigate("/login", { replace: true });
     };
 
     const fetchDoctorData = async () => {
         try {
             const aptRes = await api.get("/appointments");
-            if (aptRes.data?.success) setDoctorAppointments(aptRes.data.data);
+            if (aptRes.data?.success) setDoctorAppointments(aptRes.data.data || []);
         } catch (err) { console.error("Failed to fetch doctor appointments:", err); }
 
         try {
             const patientRes = await api.get("/patients");
             if (patientRes.data?.success) {
-                setPatients(patientRes.data.data.map(p => ({
+                setPatients((patientRes.data.data || []).map(p => ({
                     id: p.id, userId: p.userId,
                     name: p.User?.name || "Unknown",
                     email: p.User?.email || "",
@@ -698,18 +154,18 @@ export default function DoctorDashboard() {
 
         try {
             const nurseRes = await api.get("/patients/nurse-logs");
-            if (nurseRes.data?.success) setNurseLogs(nurseRes.data.data);
+            if (nurseRes.data?.success) setNurseLogs(nurseRes.data.data || []);
         } catch (err) { console.error("Failed to fetch nurse logs:", err); }
 
         try {
             const nurseListRes = await api.get("/patients/nurses");
-            if (nurseListRes.data?.success) setAvailableNurses(nurseListRes.data.data);
+            if (nurseListRes.data?.success) setAvailableNurses(nurseListRes.data.data || []);
         } catch (err) { console.error("Failed to fetch available nurses:", err); }
 
         try {
             const triageRes = await api.get("/triage/history/all");
             if (triageRes.data?.success) {
-                const historyAll = triageRes.data.data;
+                const historyAll = triageRes.data.data || [];
                 setReports(historyAll.filter(item => item.documentUrl).map(item => {
                     const urlParts = item.documentUrl.split('/');
                     const filename = urlParts[urlParts.length - 1]
@@ -742,29 +198,9 @@ export default function DoctorDashboard() {
                 setAiAnalysis(analysisMap);
             }
         } catch (err) { console.error("Failed to fetch triage history:", err); }
-    };
-
-    const handleOrderAdmission = async (e) => {
-        e.preventDefault();
-        try {
-            const selectedNurse = availableNurses.find(n => n.id === admissionForm.assignedNurseId);
-            const res = await api.post("/patients/admissions/order", {
-                patientId: admissionForm.patientId,
-                patientName: admissionForm.patientName,
-                ward: admissionForm.ward,
-                assignedNurseId: admissionForm.assignedNurseId,
-                assignedNurseName: selectedNurse?.name || admissionForm.assignedNurseName || "Assigned Nurse",
-                admissionReason: admissionForm.admissionReason
-            });
-            if (res.data?.success) {
-                showToast("Hospital admission order sent to Nurse Console!", "success");
-                setShowAdmissionModal(false);
-                fetchDoctorData();
-            } else {
-                showToast(res.data?.message || "Failed to order admission.", "error");
-            }
-        } catch (err) {
-            showToast("Error ordering admission: " + err.message, "error");
+        finally {
+            setLoading(false);
+            setRefreshing(false);
         }
     };
 
@@ -793,7 +229,106 @@ export default function DoctorDashboard() {
         };
         verifySession();
         fetchDoctorData();
-    }, [activeTab]);
+    }, [navigate]);
+
+    const handleRefresh = () => {
+        setRefreshing(true);
+        fetchDoctorData();
+    };
+
+    const handleMarkAppointmentStatus = async (aptId, status) => {
+        try {
+            const res = await api.put(`/appointments/${aptId}/status`, { status });
+            if (res.data?.success) {
+                showToast(`Appointment status updated to ${status}`, "success");
+                fetchDoctorData();
+            }
+        } catch (err) {
+            showToast("Failed to update status: " + (err.response?.data?.message || err.message), "error");
+        }
+    };
+
+    const handleWritePrescription = async (e) => {
+        e.preventDefault();
+        if (!prescTargetApt || !prescMedicines.trim()) {
+            showToast("Please enter prescribed medication names.", "error");
+            return;
+        }
+        setPrescSubmitting(true);
+        try {
+            const res = await api.post("/appointments/prescription", {
+                appointmentId: prescTargetApt.id,
+                medicines: prescMedicines,
+                dosageInstructions: prescDosageInstructions
+            });
+            if (res.data?.success) {
+                showToast("Digital prescription issued & consultation marked as Attended!", "success");
+                setShowPrescriptionModal(false);
+                setPrescTargetApt(null);
+                setPrescMedicines("");
+                setPrescDosageInstructions("");
+                fetchDoctorData();
+            } else {
+                showToast(res.data?.message || "Failed to issue prescription.", "error");
+            }
+        } catch (err) {
+            console.error("Failed to write prescription:", err);
+            showToast("Failed to issue prescription: " + (err.response?.data?.message || err.message), "error");
+        } finally {
+            setPrescSubmitting(false);
+        }
+    };
+
+    const handleUpdatePatientBio = async (e) => {
+        e.preventDefault();
+        try {
+            const res = await api.put(`/patients/${selectedPatient.id}`, {
+                room: editPatient.room,
+                diagnosis: editPatient.diagnosis,
+                allergies: editPatient.allergies,
+                warnings: editPatient.warnings,
+                medicalHistory: editPatient.history,
+                wellbeingStatus: editPatient.wellbeingStatus,
+                healthSummary: editPatient.healthSummary
+            });
+            if (res.data?.success) {
+                showToast("Patient chart updated successfully!", "success");
+                setSelectedPatient(null);
+                fetchDoctorData();
+            }
+        } catch (err) {
+            console.error("Failed to update patient bio:", err);
+            showToast("Error updating chart: " + err.message, "error");
+        }
+    };
+
+    const handleOrderAdmission = async (e) => {
+        e.preventDefault();
+        if (orderingAdmission) return;
+        setOrderingAdmission(true);
+        try {
+            const selectedNurse = availableNurses.find(n => n.id === admissionForm.assignedNurseId);
+            const res = await api.post("/patients/admissions/order", {
+                patientId: admissionForm.patientId,
+                patientName: admissionForm.patientName,
+                ward: admissionForm.ward,
+                assignedNurseId: admissionForm.assignedNurseId,
+                assignedNurseName: selectedNurse?.name || admissionForm.assignedNurseName || "Assigned Nurse",
+                admissionReason: admissionForm.admissionReason
+            });
+            if (res.data?.success) {
+                showToast("Hospital admission order sent to Nurse Console!", "success");
+                setShowAdmissionModal(false);
+                fetchDoctorData();
+            } else {
+                showToast(res.data?.message || "Failed to order admission.", "error");
+            }
+        } catch (err) {
+            showToast(err.response?.data?.message || "Error ordering admission: " + err.message, "error");
+        } finally {
+            setOrderingAdmission(false);
+        }
+    };
 
     const handleUpdateDoctorProfile = async (e) => {
         e.preventDefault();
@@ -849,18 +384,6 @@ export default function DoctorDashboard() {
         }
     };
 
-    const handleDischargePatient = async (patientId) => {
-        try {
-            const res = await api.put(`/patients/${patientId}`, { status: "Discharged", room: "Discharged" });
-            if (res.data?.success) {
-                fetchDoctorData();
-                if (selectedPatient && selectedPatient.id === patientId) {
-                    setSelectedPatient(prev => ({ ...prev, status: "Discharged", room: "Discharged" }));
-                }
-            }
-        } catch (err) { console.error("Failed to discharge patient:", err); }
-    };
-
     const handleUploadReport = async (e) => {
         e.preventDefault();
         if (!uploadFile) { showToast("Please select a file to upload.", "info"); return; }
@@ -881,8 +404,6 @@ export default function DoctorDashboard() {
             showToast("Error uploading report: " + (err.response?.data?.message || err.message), "error");
         }
     };
-
-    const handleTriggerAI = async (reportId) => { showToast("Analyzing report in clinical queue...", "info"); };
 
     const handleApproveAI = async (reportId, notes) => {
         try {
@@ -905,1078 +426,2148 @@ export default function DoctorDashboard() {
         } catch (err) { console.error("Failed to acknowledge nurse log:", err); }
     };
 
-    const filteredPatients = patients.filter(p =>
-        p.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        String(p.id).toLowerCase().includes(searchQuery.toLowerCase()) ||
-        p.diagnosis?.toLowerCase().includes(searchQuery.toLowerCase())
-    );
+    const filteredPatients = useMemo(() => {
+        return patients.filter(p =>
+            p.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            String(p.id).toLowerCase().includes(searchQuery.toLowerCase()) ||
+            p.diagnosis?.toLowerCase().includes(searchQuery.toLowerCase())
+        );
+    }, [patients, searchQuery]);
 
-    const totalPatients = patients.filter(p => p.status === "Active").length;
-    const pendingAI = reports.filter(r => r.aiStatus === "Pending Approval").length;
-    const criticalAlerts = nurseLogs.filter(n => n.escalated).length;
-    const processingReports = reports.filter(r => r.status === "Processing").length;
+    const totalPatients = useMemo(() => patients.filter(p => p.status === "Active").length, [patients]);
+    const pendingAI = useMemo(() => reports.filter(r => r.aiStatus === "Pending Approval").length, [reports]);
+    const criticalAlerts = useMemo(() => nurseLogs.filter(n => n.escalated).length, [nurseLogs]);
+    const processingReports = useMemo(() => reports.filter(r => r.status === "Processing").length, [reports]);
+
+    // Appointment History filter state
+    const [aptFilter, setAptFilter] = useState("all"); // "all", "today", "attended", "scheduled"
+
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const todaysAppointments = useMemo(() => {
+        return doctorAppointments.filter(apt => {
+            if (!apt.appointmentDate) return false;
+            const aptDateStr = new Date(apt.appointmentDate).toISOString().slice(0, 10);
+            return aptDateStr === todayStr;
+        });
+    }, [doctorAppointments, todayStr]);
+
+    const attendedAppointments = useMemo(() => {
+        return doctorAppointments.filter(apt => apt.status === 'Attended' || apt.status === 'Completed');
+    }, [doctorAppointments]);
+
+    const scheduledAppointments = useMemo(() => {
+        return doctorAppointments.filter(apt => apt.status === 'Scheduled' || apt.status === 'Pending');
+    }, [doctorAppointments]);
+
+    const filteredDoctorAppointments = useMemo(() => {
+        return doctorAppointments.filter(apt => {
+            const pName = apt.Patient?.User?.name || "";
+            const matchesSearch = pName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                (apt.reason || "").toLowerCase().includes(searchQuery.toLowerCase());
+            if (!matchesSearch) return false;
+
+            if (aptFilter === "today") {
+                if (!apt.appointmentDate) return false;
+                return new Date(apt.appointmentDate).toISOString().slice(0, 10) === todayStr;
+            }
+            if (aptFilter === "attended") {
+                return apt.status === "Attended" || apt.status === "Completed";
+            }
+            if (aptFilter === "scheduled") {
+                return apt.status === "Scheduled" || apt.status === "Pending";
+            }
+            return true;
+        });
+    }, [doctorAppointments, aptFilter, searchQuery, todayStr]);
+
+    const selectedPatientAppointments = useMemo(() => {
+        if (!selectedPatient) return [];
+        return doctorAppointments.filter(apt => String(apt.patientId) === String(selectedPatient.id));
+    }, [selectedPatient, doctorAppointments]);
 
     const navItems = [
         { id: "overview", label: "Clinical Overview", icon: LayoutDashboard },
+        { id: "today-schedule", label: "Appointment History", icon: CalendarClock, badge: doctorAppointments.length > 0 ? `${doctorAppointments.length}` : null, badgeColor: "#10b981" },
         { id: "patients", label: "Patient Directory", icon: Users },
-        { id: "uploads", label: "Upload Reports", icon: UploadCloud, badge: processingReports > 0 ? processingReports : null, badgeColor: "cyan" },
-        { id: "ai-diagnostics", label: "AI Diagnostics", icon: BrainCircuit, badge: pendingAI > 0 ? pendingAI : null, badgeColor: "blue" },
-        { id: "nurse-logs", label: "Nurse Logs", icon: ClipboardList, badge: criticalAlerts > 0 ? criticalAlerts : null, badgeColor: "red" },
-        { id: "profile", label: "My Profile", icon: UserRound },
+        { id: "uploads", label: "Report Desk", icon: UploadCloud, badge: processingReports > 0 ? `${processingReports}` : null, badgeColor: "#0284c7" },
+        { id: "ai-diagnostics", label: "AI Diagnostics Desk", icon: BrainCircuit, badge: pendingAI > 0 ? `${pendingAI} Pending` : null, badgeColor: "#8b5cf6" },
+        { id: "nurse-logs", label: "Nurse Observations", icon: ClipboardList, badge: criticalAlerts > 0 ? `${criticalAlerts} Alerts` : null, badgeColor: "#ef4444" },
+        { id: "profile", label: "My Profile & Hours", icon: UserRound }
     ];
 
-    const tabTitles = {
-        overview: { title: "Clinical Overview", sub: `Attending clinic · ${doctorProfile.specialization || "Clinical Department"}` },
-        patients: { title: "Patient Directory", sub: `${totalPatients} active patients under care` },
-        uploads: { title: "Report Processing", sub: "Upload and analyse lab & radiology data" },
-        "ai-diagnostics": { title: "AI Diagnostic Desk", sub: "Review AI predictions and clinical sign-off" },
-        "nurse-logs": { title: "Nurse Observation Log", sub: "Escalated vitals and nursing notes" },
-        profile: { title: "Clinician Profile & Settings", sub: "Manage personal credentials and consultation availability" },
-    };
+    if (loading) {
+        return (
+            <div className="loading-screen">
+                <div className="loading-spinner" />
+                <p style={{ fontWeight: 600, letterSpacing: "-0.01em" }}>Loading CareLink Clinician Console...</p>
+                <style>{`
+                    .loading-screen {
+                        display: flex; flex-direction: column; align-items: center; justify-content: center;
+                        min-height: 100vh; font-family: 'Inter', sans-serif; background-color: #f4fbf7; color: #065f46;
+                    }
+                    .loading-spinner {
+                        width: 44px; height: 44px; border: 4px solid rgba(16,185,129,0.2); border-top-color: #10b981;
+                        border-radius: 50%; animation: spin 0.8s cubic-bezier(0.6, 0.2, 0.4, 0.8) infinite; margin-bottom: 18px;
+                    }
+                    @keyframes spin { to { transform: rotate(360deg); } }
+                `}</style>
+            </div>
+        );
+    }
 
     return (
-        <>
-            <style>{css}</style>
-            <div className="dd-root">
-                {/* Ambient blobs */}
-                <div className="dd-bg">
-                    <div className="dd-bg-blob dd-bg-blob-1" />
-                    <div className="dd-bg-blob dd-bg-blob-2" />
-                    <div className="dd-bg-blob dd-bg-blob-3" />
+        <div className="doctor-root">
+            <style>{`
+                @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap');
+
+                * { box-sizing: border-box; margin: 0; padding: 0; }
+
+                .doctor-root {
+                    min-height: 100vh;
+                    display: flex;
+                    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+                    background-color: #f1f8f5;
+                    color: #0f172a;
+                }
+
+                /* Sidebar */
+                .sidebar {
+                    width: ${sidebarCollapsed ? "84px" : "280px"};
+                    transition: width 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+                    background: linear-gradient(180deg, #042f2e 0%, #064e3b 50%, #022c22 100%);
+                    color: #ffffff;
+                    display: flex;
+                    flex-direction: column;
+                    padding: 24px 16px;
+                    flex-shrink: 0;
+                    position: relative;
+                    z-index: 40;
+                    box-shadow: 4px 0 24px rgba(2, 44, 34, 0.12);
+                }
+
+                .brand-section {
+                    display: flex;
+                    align-items: center;
+                    justify-content: ${sidebarCollapsed ? "center" : "space-between"};
+                    margin-bottom: 32px;
+                    padding: 0 4px;
+                }
+
+                .brand-logo-area {
+                    display: flex;
+                    align-items: center;
+                    gap: 14px;
+                }
+
+                .brand-icon {
+                    width: 44px;
+                    height: 44px;
+                    border-radius: 14px;
+                    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    color: #ffffff;
+                    box-shadow: 0 4px 16px rgba(16, 185, 129, 0.4);
+                }
+
+                .brand-text {
+                    display: ${sidebarCollapsed ? "none" : "block"};
+                }
+
+                .brand-name {
+                    font-size: 20px;
+                    font-weight: 800;
+                    letter-spacing: -0.5px;
+                    background: linear-gradient(135deg, #ffffff 0%, #a7f3d0 100%);
+                    -webkit-background-clip: text;
+                    -webkit-text-fill-color: transparent;
+                }
+
+                .brand-tag {
+                    font-size: 10px;
+                    text-transform: uppercase;
+                    letter-spacing: 0.14em;
+                    color: #34d399;
+                    font-weight: 700;
+                }
+
+                .toggle-btn {
+                    background: rgba(255, 255, 255, 0.1);
+                    border: 1px solid rgba(255, 255, 255, 0.15);
+                    color: #a7f3d0;
+                    width: 32px;
+                    height: 32px;
+                    border-radius: 10px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    cursor: pointer;
+                    transition: all 0.2s;
+                }
+
+                .toggle-btn:hover {
+                    background: rgba(255, 255, 255, 0.2);
+                    color: #ffffff;
+                }
+
+                .nav-menu {
+                    display: flex;
+                    flex-direction: column;
+                    gap: 6px;
+                    flex-grow: 1;
+                }
+
+                .nav-category {
+                    font-size: 10.5px;
+                    text-transform: uppercase;
+                    letter-spacing: 0.12em;
+                    color: #6ee7b7;
+                    font-weight: 700;
+                    margin: 16px 12px 6px;
+                    display: ${sidebarCollapsed ? "none" : "block"};
+                }
+
+                .nav-item {
+                    display: flex;
+                    align-items: center;
+                    gap: 14px;
+                    padding: 12px 14px;
+                    border-radius: 14px;
+                    color: #cbd5e1;
+                    font-size: 14px;
+                    font-weight: 600;
+                    cursor: pointer;
+                    transition: all 0.2s ease;
+                    position: relative;
+                    justify-content: ${sidebarCollapsed ? "center" : "flex-start"};
+                }
+
+                .nav-item:hover {
+                    background: rgba(255, 255, 255, 0.08);
+                    color: #ffffff;
+                    transform: translateX(2px);
+                }
+
+                .nav-item.active {
+                    background: linear-gradient(135deg, rgba(16, 185, 129, 0.25) 0%, rgba(5, 150, 105, 0.15) 100%);
+                    color: #ffffff;
+                    border: 1px solid rgba(16, 185, 129, 0.35);
+                    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+                }
+
+                .nav-item.active::before {
+                    content: '';
+                    position: absolute;
+                    left: 0;
+                    top: 15%;
+                    height: 70%;
+                    width: 4px;
+                    background: #10b981;
+                    border-radius: 0 4px 4px 0;
+                }
+
+                .nav-badge {
+                    margin-left: auto;
+                    font-size: 11px;
+                    font-weight: 700;
+                    padding: 2px 8px;
+                    border-radius: 999px;
+                    display: ${sidebarCollapsed ? "none" : "inline-flex"};
+                    align-items: center;
+                }
+
+                .user-section {
+                    margin-top: auto;
+                    padding-top: 16px;
+                    border-top: 1px solid rgba(255, 255, 255, 0.1);
+                    display: flex;
+                    flex-direction: column;
+                    gap: 12px;
+                }
+
+                .user-card {
+                    display: flex;
+                    align-items: center;
+                    gap: 12px;
+                    padding: 8px;
+                    border-radius: 12px;
+                    background: rgba(255, 255, 255, 0.05);
+                    justify-content: ${sidebarCollapsed ? "center" : "flex-start"};
+                }
+
+                .user-avatar {
+                    width: 38px;
+                    height: 38px;
+                    border-radius: 12px;
+                    background: linear-gradient(135deg, #10b981 0%, #047857 100%);
+                    color: white;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    font-weight: 800;
+                    font-size: 15px;
+                    box-shadow: 0 2px 8px rgba(16, 185, 129, 0.3);
+                }
+
+                .user-details {
+                    display: ${sidebarCollapsed ? "none" : "flex"};
+                    flex-direction: column;
+                    overflow: hidden;
+                }
+
+                .user-name {
+                    font-size: 13.5px;
+                    font-weight: 700;
+                    color: #f8fafc;
+                    white-space: nowrap;
+                    text-overflow: ellipsis;
+                    overflow: hidden;
+                }
+
+                .user-role {
+                    font-size: 11px;
+                    color: #a7f3d0;
+                    font-weight: 500;
+                }
+
+                .btn-logout {
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 10px;
+                    background: rgba(239, 68, 68, 0.12);
+                    border: 1px solid rgba(239, 68, 68, 0.25);
+                    padding: 10px;
+                    border-radius: 12px;
+                    color: #fca5a5;
+                    font-size: 13.5px;
+                    font-weight: 700;
+                    cursor: pointer;
+                    transition: all 0.2s;
+                }
+
+                .btn-logout:hover {
+                    background: rgba(239, 68, 68, 0.25);
+                    color: #ffffff;
+                }
+
+                /* Main Layout */
+                .main-layout {
+                    flex-grow: 1;
+                    display: flex;
+                    flex-direction: column;
+                    min-width: 0;
+                    height: 100vh;
+                    overflow-y: auto;
+                }
+
+                /* Top Header */
+                .top-header {
+                    background: rgba(255, 255, 255, 0.85);
+                    backdrop-filter: blur(12px);
+                    -webkit-backdrop-filter: blur(12px);
+                    border-bottom: 1px solid rgba(226, 232, 240, 0.8);
+                    padding: 16px 32px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    position: sticky;
+                    top: 0;
+                    z-index: 30;
+                    gap: 16px;
+                }
+
+                .header-left {
+                    display: flex;
+                    align-items: center;
+                    gap: 16px;
+                }
+
+                .mobile-toggle {
+                    display: none;
+                    background: #f1f5f9;
+                    border: 1px solid #cbd5e1;
+                    padding: 8px;
+                    border-radius: 10px;
+                    cursor: pointer;
+                }
+
+                .header-title-wrap h1 {
+                    font-size: 22px;
+                    font-weight: 800;
+                    color: #064e3b;
+                    letter-spacing: -0.02em;
+                }
+
+                .header-title-wrap p {
+                    font-size: 13px;
+                    color: #64748b;
+                    font-weight: 500;
+                }
+
+                .header-search {
+                    position: relative;
+                    width: 320px;
+                    max-width: 100%;
+                }
+
+                .header-search input {
+                    width: 100%;
+                    padding: 10px 16px 10px 42px;
+                    background: #f8fafc;
+                    border: 1px solid #e2e8f0;
+                    border-radius: 14px;
+                    font-size: 13.5px;
+                    font-family: inherit;
+                    color: #1e293b;
+                    outline: none;
+                    transition: all 0.2s;
+                }
+
+                .header-search input:focus {
+                    background: #ffffff;
+                    border-color: #10b981;
+                    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
+                }
+
+                .search-icon {
+                    position: absolute;
+                    left: 14px;
+                    top: 50%;
+                    transform: translateY(-50%);
+                    color: #94a3b8;
+                }
+
+                .header-actions {
+                    display: flex;
+                    align-items: center;
+                    gap: 14px;
+                }
+
+                .system-status-chip {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 8px;
+                    background: #ecfdf5;
+                    border: 1px solid #a7f3d0;
+                    padding: 6px 12px;
+                    border-radius: 999px;
+                    font-size: 12px;
+                    font-weight: 700;
+                    color: #047857;
+                }
+
+                .status-pulse {
+                    width: 8px;
+                    height: 8px;
+                    border-radius: 50%;
+                    background: #10b981;
+                    box-shadow: 0 0 8px #10b981;
+                    animation: pulseGlow 2s infinite;
+                }
+
+                @keyframes pulseGlow {
+                    0%, 100% { opacity: 1; transform: scale(1); }
+                    50% { opacity: 0.5; transform: scale(1.2); }
+                }
+
+                .clock-badge {
+                    display: flex;
+                    align-items: center;
+                    gap: 6px;
+                    font-size: 12.5px;
+                    font-weight: 600;
+                    color: #475569;
+                    background: #f8fafc;
+                    padding: 6px 12px;
+                    border-radius: 10px;
+                    border: 1px solid #e2e8f0;
+                }
+
+                .btn-action-icon {
+                    background: #ffffff;
+                    border: 1px solid #e2e8f0;
+                    width: 40px;
+                    height: 40px;
+                    border-radius: 12px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    color: #047857;
+                    cursor: pointer;
+                    position: relative;
+                    transition: all 0.2s;
+                    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
+                }
+
+                .btn-action-icon:hover {
+                    background: #f0fdf4;
+                    border-color: #a7f3d0;
+                    transform: translateY(-1px);
+                }
+
+                .notification-badge {
+                    position: absolute;
+                    top: -4px;
+                    right: -4px;
+                    background: #ef4444;
+                    color: white;
+                    font-size: 10px;
+                    font-weight: 800;
+                    width: 18px;
+                    height: 18px;
+                    border-radius: 50%;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    border: 2px solid #ffffff;
+                }
+
+                /* Content Area */
+                .content-container {
+                    padding: 32px;
+                    flex-grow: 1;
+                    max-width: 1600px;
+                    width: 100%;
+                    margin: 0 auto;
+                }
+
+                /* Hero Header */
+                .welcome-hero {
+                    background: linear-gradient(135deg, #064e3b 0%, #047857 60%, #0d9488 100%);
+                    border-radius: 24px;
+                    padding: 32px;
+                    color: #ffffff;
+                    margin-bottom: 28px;
+                    position: relative;
+                    overflow: hidden;
+                    box-shadow: 0 10px 30px rgba(6, 78, 59, 0.15);
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                    gap: 20px;
+                    flex-wrap: wrap;
+                }
+
+                .welcome-hero::after {
+                    content: '';
+                    position: absolute;
+                    right: -40px;
+                    bottom: -40px;
+                    width: 260px;
+                    height: 260px;
+                    background: rgba(255, 255, 255, 0.06);
+                    border-radius: 50%;
+                    pointer-events: none;
+                }
+
+                .hero-tag {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 6px;
+                    background: rgba(255, 255, 255, 0.15);
+                    backdrop-filter: blur(8px);
+                    padding: 4px 12px;
+                    border-radius: 999px;
+                    font-size: 11.5px;
+                    font-weight: 700;
+                    letter-spacing: 0.05em;
+                    text-transform: uppercase;
+                    margin-bottom: 12px;
+                    border: 1px solid rgba(255, 255, 255, 0.2);
+                }
+
+                .welcome-hero h2 {
+                    font-size: 26px;
+                    font-weight: 800;
+                    margin-bottom: 6px;
+                    letter-spacing: -0.02em;
+                }
+
+                .welcome-hero p {
+                    font-size: 14.5px;
+                    color: #d1fae5;
+                    max-width: 600px;
+                    line-height: 1.5;
+                }
+
+                .hero-action-btns {
+                    display: flex;
+                    gap: 12px;
+                    position: relative;
+                    z-index: 10;
+                }
+
+                .btn-hero-primary {
+                    background: #ffffff;
+                    color: #064e3b;
+                    border: none;
+                    padding: 12px 20px;
+                    border-radius: 14px;
+                    font-weight: 700;
+                    font-size: 14px;
+                    cursor: pointer;
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 8px;
+                    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.1);
+                    transition: all 0.2s;
+                }
+
+                .btn-hero-primary:hover {
+                    background: #f0fdf4;
+                    transform: translateY(-2px);
+                }
+
+                .btn-hero-secondary {
+                    background: rgba(255, 255, 255, 0.15);
+                    color: #ffffff;
+                    border: 1px solid rgba(255, 255, 255, 0.3);
+                    padding: 12px 20px;
+                    border-radius: 14px;
+                    font-weight: 700;
+                    font-size: 14px;
+                    cursor: pointer;
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 8px;
+                    transition: all 0.2s;
+                }
+
+                .btn-hero-secondary:hover {
+                    background: rgba(255, 255, 255, 0.25);
+                }
+
+                /* Stat Cards Grid */
+                .stats-grid {
+                    display: grid;
+                    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+                    gap: 20px;
+                    margin-bottom: 32px;
+                }
+
+                .stat-card {
+                    background: #ffffff;
+                    border: 1px solid rgba(226, 232, 240, 0.9);
+                    border-radius: 20px;
+                    padding: 24px;
+                    display: flex;
+                    flex-direction: column;
+                    justify-content: space-between;
+                    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.02);
+                    transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+                }
+
+                .stat-card:hover {
+                    transform: translateY(-4px);
+                    box-shadow: 0 12px 28px rgba(16, 185, 129, 0.08);
+                    border-color: rgba(16, 185, 129, 0.3);
+                }
+
+                .stat-card-top {
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: flex-start;
+                    margin-bottom: 16px;
+                }
+
+                .stat-label {
+                    font-size: 12.5px;
+                    text-transform: uppercase;
+                    letter-spacing: 0.06em;
+                    color: #64748b;
+                    font-weight: 700;
+                }
+
+                .stat-value {
+                    font-size: 32px;
+                    font-weight: 800;
+                    color: #0f172a;
+                    letter-spacing: -0.03em;
+                }
+
+                .stat-icon-wrap {
+                    width: 48px;
+                    height: 48px;
+                    border-radius: 14px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                }
+
+                /* Panel Box */
+                .panel-box {
+                    background: #ffffff;
+                    border: 1px solid rgba(226, 232, 240, 0.9);
+                    border-radius: 24px;
+                    padding: 28px;
+                    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.02);
+                    margin-bottom: 24px;
+                }
+
+                .panel-header {
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                    margin-bottom: 24px;
+                    gap: 16px;
+                    flex-wrap: wrap;
+                }
+
+                .panel-title-area {
+                    display: flex;
+                    align-items: center;
+                    gap: 12px;
+                }
+
+                .panel-icon-badge {
+                    width: 36px;
+                    height: 36px;
+                    border-radius: 10px;
+                    background: #ecfdf5;
+                    color: #059669;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                }
+
+                .panel-title {
+                    font-size: 18px;
+                    font-weight: 800;
+                    color: #0f172a;
+                    letter-spacing: -0.01em;
+                }
+
+                /* Table Styling */
+                .table-responsive {
+                    overflow-x: auto;
+                    border-radius: 16px;
+                    border: 1px solid #f1f5f9;
+                }
+
+                .custom-table {
+                    width: 100%;
+                    border-collapse: separate;
+                    border-spacing: 0;
+                    text-align: left;
+                }
+
+                .custom-table th {
+                    padding: 16px 20px;
+                    background: #f8fafc;
+                    color: #475569;
+                    font-size: 12px;
+                    text-transform: uppercase;
+                    letter-spacing: 0.08em;
+                    font-weight: 700;
+                    border-bottom: 1.5px solid #e2e8f0;
+                }
+
+                .custom-table td {
+                    padding: 18px 20px;
+                    border-bottom: 1px solid #f1f5f9;
+                    font-size: 14px;
+                    color: #334155;
+                    vertical-align: middle;
+                }
+
+                .custom-table tr:last-child td {
+                    border-bottom: none;
+                }
+
+                .custom-table tr:hover td {
+                    background: #f8fbf9;
+                }
+
+                /* Badge Pills */
+                .badge-pill {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 6px;
+                    padding: 4px 12px;
+                    border-radius: 999px;
+                    font-size: 12px;
+                    font-weight: 700;
+                    text-transform: capitalize;
+                }
+
+                .badge-approved { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+                .badge-pending { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+                .badge-rejected { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+                .badge-stable { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+                .badge-risk { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
+
+                /* Buttons */
+                .btn-sm-action {
+                    padding: 8px 14px;
+                    border-radius: 10px;
+                    font-size: 12.5px;
+                    font-weight: 700;
+                    cursor: pointer;
+                    border: none;
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 6px;
+                    transition: all 0.2s;
+                }
+
+                .btn-approve { background: #10b981; color: white; box-shadow: 0 2px 6px rgba(16, 185, 129, 0.3); }
+                .btn-approve:hover { background: #059669; transform: translateY(-1px); }
+
+                .btn-secondary { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+                .btn-secondary:hover { background: #e2e8f0; color: #0f172a; }
+
+                /* Mobile media query */
+                @media (max-width: 768px) {
+                    .sidebar {
+                        position: fixed;
+                        left: ${mobileMenuOpen ? "0" : "-300px"};
+                        top: 0;
+                        bottom: 0;
+                        width: 260px !important;
+                    }
+                    .mobile-toggle { display: flex; }
+                    .header-search { display: none; }
+                    .content-container { padding: 16px; }
+                }
+            `}</style>
+
+            {/* Sidebar Navigation */}
+            <div className="sidebar">
+                <div className="brand-section">
+                    <div className="brand-logo-area">
+                        <div className="brand-icon">
+                            <Activity size={24} />
+                        </div>
+                        <div className="brand-text">
+                            <div className="brand-name">CareLink</div>
+                            <div className="brand-tag">Clinician Desk</div>
+                        </div>
+                    </div>
+                    <button
+                        className="toggle-btn"
+                        onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+                        title={sidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
+                    >
+                        {sidebarCollapsed ? <PanelLeft size={18} /> : <PanelLeftClose size={18} />}
+                    </button>
                 </div>
 
-                {/* ── Sidebar ── */}
-                <aside className="dd-sidebar">
-                    {/* Brand */}
-                    <div className="dd-brand">
-                        <div className="dd-brand-icon"><Activity size={18} /></div>
-                        <div>
-                            <div className="dd-brand-name">CareLink</div>
-                            <div className="dd-brand-sub">Clinician Console</div>
-                        </div>
-                    </div>
-
-                    {/* Doctor card */}
-                    <div className="dd-doc-card">
-                        <div className="dd-doc-avatar">
-                            {doctorProfile.initials || "DR"}
-                            <span className="dd-doc-online" />
-                        </div>
-                        <div style={{ overflow: "hidden", flex: 1 }}>
-                            <div className="dd-doc-name" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{doctorProfile.name || "Loading..."}</div>
-                            <div className="dd-doc-role">{doctorProfile.specialization || "Physician"}</div>
-                        </div>
-                        <div className="dd-doc-badge">MD</div>
-                    </div>
-
-                    {/* Nav */}
-                    <nav className="dd-nav">
-                        {navItems.map(({ id, label, icon: Icon, badge, badgeColor }) => (
-                            <button
-                                key={id}
-                                className={`dd-nav-item${activeTab === id ? " active" : ""}`}
-                                onClick={() => setActiveTab(id)}
+                <div className="nav-menu">
+                    <div className="nav-category">Clinical Workspaces</div>
+                    {navItems.map((item) => {
+                        const Icon = item.icon;
+                        const isActive = activeTab === item.id;
+                        return (
+                            <div
+                                key={item.id}
+                                className={`nav-item ${isActive ? "active" : ""}`}
+                                onClick={() => {
+                                    setActiveTab(item.id);
+                                    setMobileMenuOpen(false);
+                                    setSearchQuery("");
+                                }}
                             >
-                                <Icon size={16} />
-                                <span style={{ flex: 1 }}>{label}</span>
-                                {badge !== null && badge !== undefined && (
-                                    <span className={`dd-nav-badge ${badgeColor}`}>{badge}</span>
+                                <Icon size={20} />
+                                {!sidebarCollapsed && <span>{item.label}</span>}
+                                {item.badge && (
+                                    <span
+                                        className="nav-badge"
+                                        style={{
+                                            backgroundColor: item.badgeColor || "rgba(16,185,129,0.2)",
+                                            color: item.badgeColor ? "#ffffff" : "#a7f3d0"
+                                        }}
+                                    >
+                                        {item.badge}
+                                    </span>
                                 )}
-                            </button>
-                        ))}
-                    </nav>
+                            </div>
+                        );
+                    })}
+                </div>
 
-                    {/* Sign out */}
-                    <button className="dd-signout" onClick={handleLogout}>
+                <div className="user-section">
+                    <div className="user-card">
+                        <div className="user-avatar">
+                            {doctorProfile.initials || "DR"}
+                        </div>
+                        <div className="user-details">
+                            <div className="user-name">{doctorProfile.name || "Doctor"}</div>
+                            <div className="user-role">{doctorProfile.specialization || "Physician"}</div>
+                        </div>
+                    </div>
+
+                    <button className="btn-logout" onClick={handleLogout}>
                         <LogOut size={16} />
-                        Disconnect Console
+                        {!sidebarCollapsed && <span>Disconnect Console</span>}
                     </button>
-                </aside>
+                </div>
+            </div>
 
-                {/* ── Main content ── */}
-                <main className="dd-main">
-                    {/* Header */}
-                    <header className="dd-header">
-                        <div className="dd-header-left">
-                            <h2>{tabTitles[activeTab]?.title}</h2>
-                            <p>{tabTitles[activeTab]?.sub}</p>
+            {/* Main Content Layout */}
+            <div className="main-layout">
+                {/* Top Glass Header */}
+                <div className="top-header">
+                    <div className="header-left">
+                        <button
+                            className="mobile-toggle"
+                            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                        >
+                            <Menu size={20} />
+                        </button>
+                        <div className="header-title-wrap">
+                            <h1>
+                                {activeTab === "overview" && "Clinical Telemetry Feed"}
+                                {activeTab === "today-schedule" && "Today's Consultation Schedule"}
+                                {activeTab === "patients" && "Patient Records Directory"}
+                                {activeTab === "uploads" && "Lab Report Processing Desk"}
+                                {activeTab === "ai-diagnostics" && "AI Diagnostics & Decision Support"}
+                                {activeTab === "nurse-logs" && "Nurse Observations & Escalations"}
+                                {activeTab === "profile" && "Clinician Profile & Settings"}
+                            </h1>
+                            <p>CareLink medical telemetry & clinical operations desk</p>
                         </div>
-                        <div className="dd-header-right">
-                            <div className="dd-ai-pill">
-                                <span className="dd-ai-dot" />
-                                CareLink AI Active
-                            </div>
-                            <div className="dd-header-doc">
-                                <div className="dd-header-avatar">{doctorProfile.initials || "DR"}</div>
+                    </div>
+
+                    <div className="header-search">
+                        <Search size={16} className="search-icon" />
+                        <input
+                            type="text"
+                            placeholder="Search patient, diagnosis, report..."
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                        />
+                    </div>
+
+                    <div className="header-actions">
+                        <div className="system-status-chip">
+                            <div className="status-pulse" />
+                            <span>CARELINK AI ACTIVE</span>
+                        </div>
+
+                        <div className="clock-badge">
+                            <Clock size={15} />
+                            <span>{currentTime.toLocaleTimeString()}</span>
+                        </div>
+
+                        <button
+                            className="btn-action-icon"
+                            onClick={handleRefresh}
+                            disabled={refreshing}
+                            title="Refresh Data"
+                        >
+                            <RefreshCw size={18} className={refreshing ? "animate-spin" : ""} />
+                        </button>
+
+                        <div className="btn-action-icon" title="Urgent Alerts">
+                            <Bell size={18} />
+                            {(pendingAI + criticalAlerts) > 0 && (
+                                <span className="notification-badge">{pendingAI + criticalAlerts}</span>
+                            )}
+                        </div>
+                    </div>
+                </div>
+
+                {/* Content Container */}
+                <div className="content-container">
+                    {/* Hero Header & Stat Cards ONLY in Clinical Overview */}
+                    {activeTab === "overview" && (
+                        <>
+                            <div className="welcome-hero">
                                 <div>
-                                    <div className="dd-header-doc-name">{doctorProfile.name || "..."}, MD</div>
-                                    <div className="dd-header-doc-role">Attending Physician</div>
-                                </div>
-                            </div>
-                        </div>
-                        <div className="dd-header-ecg" />
-                    </header>
-
-                    {/* Scrollable content */}
-                    <div className="dd-content">
-
-                        {/* ══ OVERVIEW ══ */}
-                        {activeTab === "overview" && (
-                            <div className="dd-enter" style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-                                {/* Stat cards */}
-                                <div className="dd-stats-row">
-                                    {[
-                                        { label: "Active Patients", val: totalPatients, desc: "Current case load", icon: Users, color: "#10b981", glow: "#10b981" },
-                                        { label: "Pending Approvals", val: pendingAI, desc: "Awaiting sign-off", icon: BrainCircuit, color: "#6366f1", glow: "#6366f1" },
-                                        { label: "Urgent Alerts", val: criticalAlerts, desc: "Escalated by nurses", icon: ShieldAlert, color: criticalAlerts > 0 ? "#ef4444" : "#10b981", glow: criticalAlerts > 0 ? "#ef4444" : "#10b981" },
-                                        { label: "Processing Reports", val: processingReports, desc: "AI mapping active", icon: UploadCloud, color: "#059669", glow: "#059669" },
-                                    ].map((c, i) => {
-                                        const Icon = c.icon;
-                                        return (
-                                            <div className="dd-stat-card" key={i}>
-                                                <div className="dd-stat-card-glow" style={{ background: c.glow }} />
-                                                <div className="dd-stat-top">
-                                                    <div className="dd-stat-label">{c.label}</div>
-                                                    <div className="dd-stat-icon" style={{ background: `${c.color}18`, border: `1px solid ${c.color}28` }}>
-                                                        <Icon size={16} style={{ color: c.color }} />
-                                                    </div>
-                                                </div>
-                                                <div className="dd-stat-val" style={{ color: c.val > 0 && c.label === "Urgent Alerts" ? "#dc2626" : undefined }}>{c.val}</div>
-                                                <div className="dd-stat-desc">{c.desc}</div>
-                                            </div>
-                                        );
-                                    })}
+                                    <div className="hero-tag">
+                                        <Sparkles size={14} /> CareLink Clinician Workspace
+                                    </div>
+                                    <h2>Welcome back, {doctorProfile.name || "Doctor"}</h2>
+                                    <p>
+                                        Specialization: <strong>{doctorProfile.specialization || "General Medicine"}</strong>. You have {todaysAppointments.length} patient consultation(s) scheduled for today.
+                                    </p>
                                 </div>
 
-                                {/* Main split */}
-                                <div className="dd-grid-2-1">
-                                    {/* Active patients table */}
-                                    <div className="dd-panel">
-                                        <div className="dd-panel-header">
-                                            <div>
-                                                <div className="dd-panel-title">
-                                                    <Stethoscope size={16} style={{ color: "#059669" }} />
-                                                    Telemetry Feed
-                                                </div>
-                                                <div className="dd-panel-sub">Active patient stats & flags</div>
-                                            </div>
-                                            <button className="dd-panel-link" onClick={() => setActiveTab("patients")}>
-                                                Manage <ChevronRight size={13} />
-                                            </button>
-                                        </div>
-                                        <div style={{ overflowX: "auto" }}>
-                                            <table className="dd-table">
-                                                <thead>
-                                                    <tr>
-                                                        <th>Patient</th>
-                                                        <th>Bed</th>
-                                                        <th>Diagnosis</th>
-                                                        <th>Risk</th>
-                                                        <th style={{ textAlign: "right" }}>Action</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    {patients.filter(p => p.status === "Active").length === 0 ? (
-                                                        <tr>
-                                                            <td colSpan={5}>
-                                                                <div className="dd-empty">
-                                                                    <HeartPulse size={28} className="dd-empty-icon" />
-                                                                    <div className="dd-empty-title">No active patients</div>
-                                                                </div>
-                                                            </td>
-                                                        </tr>
-                                                    ) : (
-                                                        patients.filter(p => p.status === "Active").map(p => (
-                                                            <tr key={p.id}>
-                                                                <td>
-                                                                    <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                                                                        <div style={{ width: 7, height: 7, borderRadius: "50%", background: "#10b981", boxShadow: "0 0 8px rgba(16,185,129,0.8)", flexShrink: 0, animation: "ddAiPulse 1.5s infinite" }} />
-                                                                        <div>
-                                                                            <div style={{ fontWeight: 700, color: "#022c22", fontSize: 13 }}>{p.name}</div>
-                                                                            <div style={{ fontSize: 10, color: "#6b7280", fontFamily: "monospace" }}>{String(p.id).slice(0, 8)} · {p.gender}, {p.age}y</div>
-                                                                        </div>
-                                                                    </div>
-                                                                </td>
-                                                                <td style={{ fontFamily: "monospace", fontSize: 11, color: "#065f46" }}>{p.room}</td>
-                                                                <td style={{ maxWidth: 180, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "#6b7280", fontSize: 12 }}>{p.diagnosis}</td>
-                                                                <td>
-                                                                    {p.warnings && p.warnings !== "None" ? (
-                                                                        <span className="dd-badge red"><span className="dd-badge-dot" />Warning</span>
-                                                                    ) : (
-                                                                        <span className="dd-badge green"><span className="dd-badge-dot" />Stable</span>
-                                                                    )}
-                                                                </td>
-                                                                <td style={{ textAlign: "right" }}>
-                                                                    <button className="dd-btn-sm dd-btn-ghost" style={{ width: "auto", padding: "7px 14px", fontSize: 11 }}
-                                                                        onClick={() => { setSelectedPatient(p); setActiveTab("patients"); }}>
-                                                                        <Eye size={12} /> Open File
-                                                                    </button>
-                                                                </td>
-                                                            </tr>
-                                                        ))
-                                                    )}
-                                                </tbody>
-                                            </table>
-                                        </div>
-                                    </div>
-
-                                    {/* Scheduled Consultations & Uploaded Patient Reports */}
-                                    <div className="dd-panel" style={{ gridColumn: "1 / -1" }}>
-                                        <div className="dd-panel-header">
-                                            <div>
-                                                <div className="dd-panel-title">
-                                                    <Calendar size={16} style={{ color: "#059669" }} />
-                                                    Assigned Patient Consultations & Uploaded Reports
-                                                </div>
-                                                <div className="dd-panel-sub">Medical reports uploaded by patients for your appointments</div>
-                                            </div>
-                                            <span style={{ fontSize: 11, fontWeight: 700, padding: "3px 10px", borderRadius: 100, background: "rgba(16,185,129,0.12)", color: "#059669" }}>
-                                                {doctorAppointments.length} Appointments
-                                            </span>
-                                        </div>
-
-                                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: 14 }}>
-                                            {doctorAppointments.length === 0 ? (
-                                                <div className="dd-empty" style={{ gridColumn: "1 / -1", padding: 24 }}>
-                                                    <Calendar size={28} className="dd-empty-icon" />
-                                                    <div className="dd-empty-title">No scheduled patient appointments yet</div>
-                                                </div>
-                                            ) : doctorAppointments.map(apt => (
-                                                <div key={apt.id} style={{
-                                                    padding: 16,
-                                                    background: "rgba(255,255,255,0.9)",
-                                                    border: "1px solid rgba(16,185,129,0.2)",
-                                                    borderRadius: 16,
-                                                    display: "flex",
-                                                    flexDirection: "column",
-                                                    gap: 10
-                                                }}>
-                                                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-                                                        <div>
-                                                            <div style={{ fontSize: 14, fontWeight: 700, color: "#022c22" }}>
-                                                                {apt.Patient?.User?.name || "Scheduled Patient"}
-                                                            </div>
-                                                            <div style={{ fontSize: 12, color: "#059669", fontWeight: 600, marginTop: 2 }}>
-                                                                📅 {new Date(apt.appointmentDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })} · {apt.timeSlot}
-                                                            </div>
-                                                        </div>
-                                                        <span className="dd-badge green">{apt.status}</span>
-                                                    </div>
-
-                                                    <div style={{ fontSize: 12, color: "#475569", background: "rgba(236,253,245,0.6)", padding: "8px 12px", borderRadius: 10 }}>
-                                                        <strong>Notes:</strong> {apt.notes || "Standard clinical consultation follow-up"}
-                                                    </div>
-
-                                                    <div style={{ paddingTop: 4 }}>
-                                                        {apt.reportUrl ? (
-                                                            <a
-                                                                href={apt.reportUrl}
-                                                                target="_blank"
-                                                                rel="noopener noreferrer"
-                                                                style={{
-                                                                    display: "inline-flex",
-                                                                    alignItems: "center",
-                                                                    gap: 6,
-                                                                    padding: "8px 14px",
-                                                                    background: "linear-gradient(135deg, #10b981, #059669)",
-                                                                    color: "#ffffff",
-                                                                    borderRadius: 10,
-                                                                    fontSize: 12,
-                                                                    fontWeight: 700,
-                                                                    textDecoration: "none",
-                                                                    boxShadow: "0 3px 10px rgba(16,185,129,0.2)"
-                                                                }}
-                                                            >
-                                                                <FileText size={14} />
-                                                                <span>View Patient Report ({apt.reportName || "Download"})</span>
-                                                                <Download size={13} />
-                                                            </a>
-                                                        ) : (
-                                                            <div style={{ fontSize: 11, color: "#94a3b8", fontStyle: "italic" }}>
-                                                                No medical report uploaded by patient yet.
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    </div>
-
-                                    {/* Critical alerts */}
-                                    <div className="dd-panel">
-                                        <div className="dd-panel-header">
-                                            <div>
-                                                <div className="dd-panel-title">
-                                                    <ShieldAlert size={16} style={{ color: "#dc2626" }} />
-                                                    Critical Observations
-                                                </div>
-                                                <div className="dd-panel-sub">Nurse escalations</div>
-                                            </div>
-                                        </div>
-                                        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                                            {nurseLogs.filter(n => n.escalated).length === 0 ? (
-                                                <div className="dd-empty">
-                                                    <HeartPulse size={28} className="dd-empty-icon" />
-                                                    <div className="dd-empty-title">All Metrics Stable</div>
-                                                    <div className="dd-empty-sub">No active nurse escalations.</div>
-                                                </div>
-                                            ) : nurseLogs.filter(n => n.escalated).map(log => (
-                                                <div key={log.id} className="dd-alert-card">
-                                                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-                                                        <div>
-                                                            <div style={{ fontSize: 9, fontWeight: 700, color: "#f87171", textTransform: "uppercase", letterSpacing: "0.15em" }}>Nursing Alert</div>
-                                                            <div style={{ fontSize: 14, fontWeight: 700, color: "#f1f5f9", marginTop: 3 }}>{log.patientName}</div>
-                                                        </div>
-                                                        <span className="dd-badge red">Urgent</span>
-                                                    </div>
-                                                    <div className="dd-vitals-box">{log.vitals}</div>
-                                                    <div style={{ fontSize: 11, color: "#94a3b8", fontStyle: "italic", lineHeight: 1.6 }}>"{log.notes}"</div>
-                                                    <button className="dd-btn-sm dd-btn-danger" onClick={() => handleAcknowledgeEscalation(log.id)}>
-                                                        <Check size={13} /> Acknowledge Alert
-                                                    </button>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        )}
-
-                        {/* ══ PATIENTS ══ */}
-                        {activeTab === "patients" && (
-                            <div className="dd-enter" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-                                <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-                                    <div className="dd-search-wrap" style={{ flex: 1, minWidth: 200 }}>
-                                        <Search size={16} className="dd-search-icon" />
-                                        <input className="dd-input" placeholder="Search patients, diagnosis..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
-                                    </div>
-                                    <button className="dd-btn-lg primary" style={{ background: "linear-gradient(135deg, #059669, #047857)" }} onClick={() => {
-                                        setAdmissionForm({ patientId: "", patientName: "", ward: "Ward 4B (ICU)", assignedNurseId: availableNurses[0]?.id || "", assignedNurseName: "", admissionReason: "" });
-                                        setShowAdmissionModal(true);
-                                    }}>
-                                        <Activity size={16} /> Order Hospital Admission
+                                <div className="hero-action-btns">
+                                    <button className="btn-hero-primary" onClick={() => setShowAdmissionModal(true)}>
+                                        <Activity size={16} /> Order Admission
                                     </button>
-                                    <button className="dd-btn-lg primary" onClick={() => setShowRegisterModal(true)}>
+                                    <button className="btn-hero-secondary" onClick={() => setShowRegisterModal(true)}>
                                         <Plus size={16} /> Register Patient
                                     </button>
                                 </div>
-
-                                {filteredPatients.length === 0 ? (
-                                    <div className="dd-panel">
-                                        <div className="dd-empty">
-                                            <Users size={36} className="dd-empty-icon" />
-                                            <div className="dd-empty-title">No patients found</div>
-                                            <div className="dd-empty-sub">Register a new patient or adjust the search query.</div>
-                                        </div>
-                                    </div>
-                                ) : (
-                                    <div className="dd-grid-3">
-                                        {filteredPatients.map(p => (
-                                            <div key={p.id} className="dd-patient-card">
-                                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-                                                    <div>
-                                                        <div className="dd-patient-id">{String(p.id).slice(0, 8)}...</div>
-                                                        <div className="dd-patient-name">{p.name}</div>
-                                                    </div>
-                                                    <span className={`dd-patient-status-badge ${p.status === "Active" ? "active" : "discharged"}`}>{p.status}</span>
-                                                </div>
-                                                <hr className="dd-patient-divider" />
-                                                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-                                                    <div>
-                                                        <div className="dd-patient-meta-label">Demographics</div>
-                                                        <div className="dd-patient-meta-val">{p.age}y / {p.gender}</div>
-                                                    </div>
-                                                    <div>
-                                                        <div className="dd-patient-meta-label">Bed Space</div>
-                                                        <div className="dd-patient-meta-val" style={{ fontFamily: "monospace", fontSize: 11 }}>{p.room}</div>
-                                                    </div>
-                                                </div>
-                                                <div>
-                                                    <div className="dd-patient-meta-label" style={{ marginBottom: 4 }}>Clinical Impression</div>
-                                                    <div style={{ fontSize: 12, color: "#6b7280", lineHeight: 1.5, overflow: "hidden", textOverflow: "ellipsis", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>{p.diagnosis}</div>
-                                                </div>
-                                                {p.warnings && p.warnings !== "None" && (
-                                                    <div className="dd-patient-warn">
-                                                        <AlertTriangle size={14} style={{ flexShrink: 0, marginTop: 1 }} />
-                                                        {p.warnings}
-                                                    </div>
-                                                )}
-                                                <div className="dd-patient-actions">
-                                                    <button className="dd-btn-sm dd-btn-ghost" onClick={() => setSelectedPatient(p)}>
-                                                        <FileText size={12} /> Edit Chart
-                                                    </button>
-                                                    <button className="dd-btn-sm dd-btn-ghost" style={{ background: "#ecfdf5", color: "#047857", borderColor: "#a7f3d0", fontWeight: 700 }} onClick={() => {
-                                                        setAdmissionForm({
-                                                            patientId: p.id,
-                                                            patientName: p.name,
-                                                            ward: "Ward 4B (ICU)",
-                                                            assignedNurseId: availableNurses[0]?.id || "",
-                                                            assignedNurseName: availableNurses[0]?.name || "",
-                                                            admissionReason: `Admission requested for ${p.name}. Clinical diagnosis: ${p.diagnosis || "Under evaluation"}`
-                                                        });
-                                                        setShowAdmissionModal(true);
-                                                    }}>
-                                                        <Activity size={12} /> Admit
-                                                    </button>
-                                                    {p.status === "Active" && (
-                                                        <button className="dd-btn-sm dd-btn-danger" style={{ flex: "none", padding: "9px 14px" }} onClick={() => handleDischargePatient(p.id)}>
-                                                            <UserMinus size={12} />
-                                                        </button>
-                                                    )}
-                                                </div>
-                                            </div>
-                                        ))}
-                                    </div>
-                                )}
-
-                                {/* Edit Patient Modal */}
-                                {selectedPatient && (
-                                    <div className="dd-modal-overlay">
-                                        <div className="dd-modal" style={{ maxWidth: 600 }}>
-                                            <button className="dd-modal-close" onClick={() => setSelectedPatient(null)}><X size={15} /></button>
-                                            <div className="dd-modal-title">
-                                                <Stethoscope size={18} style={{ color: "#059669" }} />
-                                                {selectedPatient.name} — Clinical Chart
-                                            </div>
-                                            <div style={{ marginBottom: 20, padding: "12px 16px", background: "rgba(16,185,129,0.06)", border: "1px solid rgba(16,185,129,0.15)", borderRadius: 12, display: "flex", gap: 20, flexWrap: "wrap" }}>
-                                                <div><div className="dd-label">Age / Gender</div><div style={{ color: "#022c22", fontSize: 13, fontWeight: 600 }}>{selectedPatient.age}y · {selectedPatient.gender}</div></div>
-                                                <div><div className="dd-label">Status</div><div style={{ color: "#022c22", fontSize: 13, fontWeight: 600 }}>{selectedPatient.status}</div></div>
-                                                <div><div className="dd-label">Patient ID</div><div style={{ color: "#6b7280", fontSize: 11, fontFamily: "monospace" }}>{selectedPatient.id}</div></div>
-                                            </div>
-                                            <form onSubmit={handleUpdatePatientBio} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-                                                <div className="dd-form-row">
-                                                    <div className="dd-input-group">
-                                                        <label className="dd-label">Ward / Bed</label>
-                                                        <input className="dd-input" value={editPatient.room} onChange={e => setEditPatient({ ...editPatient, room: e.target.value })} />
-                                                    </div>
-                                                    <div className="dd-input-group">
-                                                        <label className="dd-label">Wellbeing Status</label>
-                                                        <select className="dd-select" value={editPatient.wellbeingStatus} onChange={e => setEditPatient({ ...editPatient, wellbeingStatus: e.target.value })}>
-                                                            {["Stable", "Improving", "Monitoring", "Critical"].map(v => <option key={v}>{v}</option>)}
-                                                        </select>
-                                                    </div>
-                                                </div>
-                                                <div className="dd-input-group">
-                                                    <label className="dd-label">Clinical Diagnosis</label>
-                                                    <input className="dd-input" required value={editPatient.diagnosis} onChange={e => setEditPatient({ ...editPatient, diagnosis: e.target.value })} />
-                                                </div>
-                                                <div className="dd-form-row">
-                                                    <div className="dd-input-group">
-                                                        <label className="dd-label">Drug Allergies</label>
-                                                        <input className="dd-input" value={editPatient.allergies} onChange={e => setEditPatient({ ...editPatient, allergies: e.target.value })} />
-                                                    </div>
-                                                    <div className="dd-input-group">
-                                                        <label className="dd-label">Clinical Warnings</label>
-                                                        <input className="dd-input" value={editPatient.warnings} onChange={e => setEditPatient({ ...editPatient, warnings: e.target.value })} />
-                                                    </div>
-                                                </div>
-                                                <div className="dd-input-group">
-                                                    <label className="dd-label">Care Plan Summary</label>
-                                                    <textarea className="dd-textarea" rows={2} value={editPatient.healthSummary} onChange={e => setEditPatient({ ...editPatient, healthSummary: e.target.value })} />
-                                                </div>
-                                                <div className="dd-input-group">
-                                                    <label className="dd-label">Medical History Notes</label>
-                                                    <textarea className="dd-textarea" rows={3} value={editPatient.history} onChange={e => setEditPatient({ ...editPatient, history: e.target.value })} />
-                                                </div>
-                                                <hr className="dd-divider" />
-                                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-                                                    {selectedPatient.status === "Active" && (
-                                                        <button type="button" className="dd-btn-sm dd-btn-danger" style={{ flex: "none" }} onClick={() => handleDischargePatient(selectedPatient.id)}>
-                                                            <UserMinus size={13} /> Discharge
-                                                        </button>
-                                                    )}
-                                                    <div style={{ display: "flex", gap: 10, marginLeft: "auto" }}>
-                                                        <button type="button" className="dd-btn-lg ghost" onClick={() => setSelectedPatient(null)}>Cancel</button>
-                                                        <button type="submit" className="dd-btn-lg primary">Save Chart</button>
-                                                    </div>
-                                                </div>
-                                            </form>
-                                        </div>
-                                    </div>
-                                )}
-
-                                {/* Register Patient Modal */}
-                                {showRegisterModal && (
-                                    <div className="dd-modal-overlay">
-                                        <div className="dd-modal">
-                                            <button className="dd-modal-close" onClick={() => setShowRegisterModal(false)}><X size={15} /></button>
-                                            <div className="dd-modal-title">
-                                                <Users size={18} style={{ color: "#059669" }} />
-                                                Register New Patient
-                                            </div>
-                                            <form onSubmit={handleRegisterPatient} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-                                                <div className="dd-form-row">
-                                                    <div className="dd-input-group">
-                                                        <label className="dd-label">Full Name</label>
-                                                        <input className="dd-input" required placeholder="Patient full name" value={newPatient.name} onChange={e => setNewPatient({ ...newPatient, name: e.target.value })} />
-                                                    </div>
-                                                    <div className="dd-input-group">
-                                                        <label className="dd-label">Age</label>
-                                                        <input className="dd-input" type="number" required placeholder="42" value={newPatient.age} onChange={e => setNewPatient({ ...newPatient, age: e.target.value })} />
-                                                    </div>
-                                                </div>
-                                                <div className="dd-form-row">
-                                                    <div className="dd-input-group">
-                                                        <label className="dd-label">Gender</label>
-                                                        <select className="dd-select" value={newPatient.gender} onChange={e => setNewPatient({ ...newPatient, gender: e.target.value })}>
-                                                            <option>Male</option><option>Female</option><option>Other</option>
-                                                        </select>
-                                                    </div>
-                                                    <div className="dd-input-group">
-                                                        <label className="dd-label">Ward / Bed</label>
-                                                        <input className="dd-input" required placeholder="Ward 3A - Bed 4" value={newPatient.room} onChange={e => setNewPatient({ ...newPatient, room: e.target.value })} />
-                                                    </div>
-                                                </div>
-                                                <div className="dd-input-group">
-                                                    <label className="dd-label">Clinical Diagnosis</label>
-                                                    <input className="dd-input" required placeholder="Presenting diagnosis..." value={newPatient.diagnosis} onChange={e => setNewPatient({ ...newPatient, diagnosis: e.target.value })} />
-                                                </div>
-                                                <div className="dd-form-row">
-                                                    <div className="dd-input-group">
-                                                        <label className="dd-label">Drug Allergies</label>
-                                                        <input className="dd-input" placeholder="Penicillin, Sulfa..." value={newPatient.allergies} onChange={e => setNewPatient({ ...newPatient, allergies: e.target.value })} />
-                                                    </div>
-                                                    <div className="dd-input-group">
-                                                        <label className="dd-label">Warning Alert</label>
-                                                        <input className="dd-input" placeholder="None" value={newPatient.warnings} onChange={e => setNewPatient({ ...newPatient, warnings: e.target.value })} />
-                                                    </div>
-                                                </div>
-                                                <div className="dd-input-group">
-                                                    <label className="dd-label">Case History Notes</label>
-                                                    <textarea className="dd-textarea" rows={3} placeholder="Attending notes..." value={newPatient.history} onChange={e => setNewPatient({ ...newPatient, history: e.target.value })} />
-                                                </div>
-                                                <div style={{ display: "flex", gap: 10, marginTop: 6 }}>
-                                                    <button type="button" className="dd-btn-lg ghost" style={{ flex: 1 }} onClick={() => setShowRegisterModal(false)}>Cancel</button>
-                                                    <button type="submit" className="dd-btn-lg primary" style={{ flex: 1 }}>Create Profile</button>
-                                                </div>
-                                            </form>
-                                        </div>
-                                    </div>
-                                )}
                             </div>
-                        )}
 
-                        {/* ══ UPLOAD REPORTS ══ */}
-                        {activeTab === "uploads" && (
-                            <div className="dd-enter dd-grid-1-2" style={{ alignItems: "start" }}>
-                                {/* Upload form */}
-                                <div className="dd-panel">
-                                    <div className="dd-panel-header">
-                                        <div>
-                                            <div className="dd-panel-title"><UploadCloud size={16} style={{ color: "#059669" }} /> Upload Lab Data</div>
-                                            <div className="dd-panel-sub">Trigger AI biomarker analysis</div>
+                            <div className="stats-grid">
+                                <div className="stat-card">
+                                    <div className="stat-card-top">
+                                        <span className="stat-label">Active Patients</span>
+                                        <div className="stat-icon-wrap" style={{ backgroundColor: "rgba(16,185,129,0.12)", color: "#10b981" }}>
+                                            <Users size={22} />
                                         </div>
                                     </div>
-                                    <form onSubmit={handleUploadReport} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-                                        <div className="dd-input-group">
-                                            <label className="dd-label">Select Patient</label>
-                                            <select className="dd-select" required value={uploadForm.patientId} onChange={e => setUploadForm({ ...uploadForm, patientId: e.target.value })}>
-                                                <option value="">-- Choose Patient --</option>
-                                                {patients.filter(p => p.status === "Active").map(p => (
-                                                    <option key={p.id} value={p.id}>{p.name}</option>
-                                                ))}
-                                            </select>
-                                        </div>
-                                        <div className="dd-input-group">
-                                            <label className="dd-label">Report Description</label>
-                                            <input className="dd-input" required placeholder="Renal Profile & Biochemistry" value={uploadForm.name} onChange={e => setUploadForm({ ...uploadForm, name: e.target.value })} />
-                                        </div>
-                                        <div className="dd-input-group">
-                                            <label className="dd-label">Classification</label>
-                                            <select className="dd-select" value={uploadForm.type} onChange={e => setUploadForm({ ...uploadForm, type: e.target.value })}>
-                                                <option>Lab Report</option>
-                                                <option>Radiology Report</option>
-                                                <option>Scan / Imaging Report</option>
-                                                <option>Discharge Summary</option>
-                                            </select>
-                                        </div>
-                                        <label htmlFor="doctor-file-upload" style={{ cursor: "pointer" }}>
-                                            <div className={`dd-dropzone${uploadFile ? " has-file" : ""}`}>
-                                                <FileText size={28} className="dd-dropzone-icon" />
-                                                <div style={{ fontSize: 13, fontWeight: 600, color: uploadFile ? "#059669" : "#6b7280" }}>
-                                                    {uploadFile ? `✓ ${uploadFile.name}` : "Click to select file"}
-                                                </div>
-                                                <div style={{ fontSize: 11, color: "#9ca3af" }}>PDF, DICOM or JPEG · Max 10MB</div>
-                                            </div>
-                                            <input id="doctor-file-upload" type="file" required accept="image/*,application/pdf" style={{ display: "none" }} onChange={e => setUploadFile(e.target.files[0])} />
-                                        </label>
-                                        <button type="submit" className="dd-btn-lg primary" style={{ marginTop: 4 }}>
-                                            <Zap size={15} /> Upload & Map Report
-                                        </button>
-                                    </form>
+                                    <div className="stat-value">{totalPatients}</div>
                                 </div>
 
-                                {/* Reports log */}
-                                <div className="dd-panel">
-                                    <div className="dd-panel-header">
-                                        <div>
-                                            <div className="dd-panel-title"><FileSpreadsheet size={16} style={{ color: "#6366f1" }} /> Clinical Processing Queue</div>
-                                            <div className="dd-panel-sub">Real-time AI mapping pipeline</div>
+                                <div className="stat-card">
+                                    <div className="stat-card-top">
+                                        <span className="stat-label">Pending AI Approvals</span>
+                                        <div className="stat-icon-wrap" style={{ backgroundColor: "rgba(139,92,246,0.12)", color: "#8b5cf6" }}>
+                                            <BrainCircuit size={22} />
                                         </div>
                                     </div>
-                                    {reports.length === 0 ? (
-                                        <div className="dd-empty">
-                                            <FileSpreadsheet size={32} className="dd-empty-icon" />
-                                            <div className="dd-empty-title">No Reports Yet</div>
-                                            <div className="dd-empty-sub">Upload a lab or radiology file to begin AI analysis.</div>
+                                    <div className="stat-value">{pendingAI}</div>
+                                </div>
+
+                                <div className="stat-card">
+                                    <div className="stat-card-top">
+                                        <span className="stat-label">Urgent Nurse Alerts</span>
+                                        <div className="stat-icon-wrap" style={{ backgroundColor: "rgba(239,68,68,0.12)", color: "#ef4444" }}>
+                                            <ShieldAlert size={22} />
                                         </div>
-                                    ) : (
-                                        <div style={{ overflowX: "auto" }}>
-                                            <table className="dd-table">
-                                                <thead>
-                                                    <tr>
-                                                        <th>Document</th>
-                                                        <th>Patient</th>
-                                                        <th>Date</th>
-                                                        <th>Status</th>
-                                                        <th style={{ textAlign: "right" }}>Action</th>
+                                    </div>
+                                    <div className="stat-value" style={{ color: criticalAlerts > 0 ? "#dc2626" : undefined }}>{criticalAlerts}</div>
+                                </div>
+
+                                <div className="stat-card">
+                                    <div className="stat-card-top">
+                                        <span className="stat-label">Processing Reports</span>
+                                        <div className="stat-icon-wrap" style={{ backgroundColor: "rgba(2,132,199,0.12)", color: "#0284c7" }}>
+                                            <UploadCloud size={22} />
+                                        </div>
+                                    </div>
+                                    <div className="stat-value">{processingReports}</div>
+                                </div>
+                            </div>
+
+                            <div className="panel-box">
+                                <div className="panel-header">
+                                    <div className="panel-title-area">
+                                        <div className="panel-icon-badge">
+                                            <Stethoscope size={20} />
+                                        </div>
+                                        <div className="panel-title">Active Telemetry & Patient Feed</div>
+                                    </div>
+                                    <button className="btn-sm-action btn-secondary" onClick={() => setActiveTab("patients")}>
+                                        View All Patients <ChevronRight size={14} />
+                                    </button>
+                                </div>
+
+                                <div className="table-responsive">
+                                    <table className="custom-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Patient Name</th>
+                                                <th>Room/Ward</th>
+                                                <th>Diagnosis</th>
+                                                <th>Health Flag</th>
+                                                <th style={{ textAlign: "right" }}>Actions</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {filteredPatients.length > 0 ? (
+                                                filteredPatients.map(p => (
+                                                    <tr key={p.id}>
+                                                        <td style={{ fontWeight: 800, color: "#0f172a" }}>{p.name}</td>
+                                                        <td style={{ fontFamily: "monospace", fontSize: "13px" }}>{p.room || "Outpatient"}</td>
+                                                        <td style={{ color: "#475569", fontSize: "13.5px" }}>{p.diagnosis || "General Consultation"}</td>
+                                                        <td>
+                                                            {p.warnings && p.warnings !== "None" ? (
+                                                                <span className="badge-pill badge-risk">Critical Warning</span>
+                                                            ) : (
+                                                                <span className="badge-pill badge-stable">Stable Condition</span>
+                                                            )}
+                                                        </td>
+                                                        <td style={{ textAlign: "right" }}>
+                                                            <button
+                                                                className="btn-sm-action btn-secondary"
+                                                                onClick={() => { setSelectedPatient(p); setActiveTab("patients"); }}
+                                                            >
+                                                                <Eye size={14} /> View Chart
+                                                            </button>
+                                                        </td>
                                                     </tr>
-                                                </thead>
-                                                <tbody>
-                                                    {reports.map(r => (
-                                                        <tr key={r.id}>
-                                                            <td>
-                                                                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                                                                    <div style={{ width: 34, height: 34, borderRadius: 10, background: "rgba(99,102,241,0.1)", border: "1px solid rgba(99,102,241,0.18)", display: "flex", alignItems: "center", justifyContent: "center", color: "#a5b4fc", flexShrink: 0 }}>
-                                                                        <FileSpreadsheet size={15} />
-                                                                    </div>
-                                                                    <div>
-                                                                        <div style={{ fontWeight: 600, color: "#e2e8f0", fontSize: 12, maxWidth: 160, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.name}</div>
-                                                                        <div style={{ fontSize: 10, color: "#475569" }}>{r.type}</div>
-                                                                    </div>
-                                                                </div>
-                                                            </td>
-                                                            <td style={{ fontSize: 12, color: "#94a3b8", fontWeight: 600 }}>{r.patientName}</td>
-                                                            <td style={{ fontSize: 10, color: "#475569", fontFamily: "monospace" }}>{r.uploadedAt}</td>
-                                                            <td>
-                                                                {r.status === "Processing" ? (
-                                                                    <span className="dd-badge cyan"><span className="dd-badge-dot" />Mapping</span>
-                                                                ) : (
-                                                                    <span className="dd-badge green"><span className="dd-badge-dot" />Complete</span>
-                                                                )}
-                                                            </td>
-                                                            <td style={{ textAlign: "right" }}>
-                                                                {r.status === "Processing" ? (
-                                                                    <button className="dd-btn-sm dd-btn-ghost" style={{ width: "auto", padding: "6px 12px", fontSize: 11 }} onClick={() => handleTriggerAI(r.id)}>
-                                                                        <BrainCircuit size={12} /> Trigger AI
-                                                                    </button>
-                                                                ) : (
-                                                                    <button className="dd-btn-sm dd-btn-ghost" style={{ width: "auto", padding: "6px 12px", fontSize: 11 }} onClick={() => setActiveTab("ai-diagnostics")}>
-                                                                        <Eye size={12} /> Review
-                                                                    </button>
-                                                                )}
-                                                            </td>
-                                                        </tr>
-                                                    ))}
-                                                </tbody>
-                                            </table>
-                                        </div>
-                                    )}
+                                                ))
+                                            ) : (
+                                                <tr>
+                                                    <td colSpan={5} style={{ textAlign: "center", color: "#94a3b8", padding: "32px" }}>
+                                                        No patients match your search criteria
+                                                    </td>
+                                                </tr>
+                                            )}
+                                        </tbody>
+                                    </table>
                                 </div>
                             </div>
-                        )}
+                        </>
+                    )}
 
-                        {/* ══ AI DIAGNOSTICS ══ */}
-                        {activeTab === "ai-diagnostics" && (
-                            <div className="dd-enter dd-grid-1-2" style={{ alignItems: "start" }}>
-                                {/* Selector */}
-                                <div className="dd-panel">
-                                    <div className="dd-panel-header">
-                                        <div>
-                                            <div className="dd-panel-title"><BrainCircuit size={16} style={{ color: "#6366f1" }} /> Diagnostic Logs</div>
-                                            <div className="dd-panel-sub">Select a case to review</div>
-                                        </div>
+                    {/* TAB: APPOINTMENT HISTORY */}
+                    {activeTab === "today-schedule" && (
+                        <div className="panel-box">
+                            <div className="panel-header">
+                                <div className="panel-title-area">
+                                    <div className="panel-icon-badge">
+                                        <CalendarClock size={20} />
                                     </div>
-                                    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                                        {Object.keys(aiAnalysis).length === 0 ? (
-                                            <div className="dd-empty">
-                                                <BrainCircuit size={28} className="dd-empty-icon" />
-                                                <div className="dd-empty-title">No diagnostic logs</div>
-                                                <div className="dd-empty-sub">Upload a report to generate AI analysis.</div>
-                                            </div>
-                                        ) : Object.keys(aiAnalysis).map(pId => (
-                                            <button
-                                                key={pId}
-                                                onClick={() => setSelectedPatient(patients.find(p => p.id === pId) || { id: pId })}
-                                                style={{
-                                                    padding: "14px 16px", borderRadius: 12, border: "1px solid",
-                                                    borderColor: selectedPatient?.id === pId ? "rgba(99,102,241,0.4)" : "rgba(255,255,255,0.06)",
-                                                    background: selectedPatient?.id === pId ? "rgba(99,102,241,0.1)" : "rgba(255,255,255,0.02)",
-                                                    textAlign: "left", cursor: "pointer", transition: "all 0.2s",
-                                                    display: "flex", justifyContent: "space-between", alignItems: "center"
-                                                }}
-                                            >
-                                                <div>
-                                                    <div style={{ fontSize: 13, fontWeight: 700, color: "#e2e8f0" }}>{aiAnalysis[pId].patientName}</div>
-                                                    <div style={{ fontSize: 10, color: "#475569", fontFamily: "monospace", marginTop: 3 }}>ID: {String(pId).slice(0, 10)}...</div>
-                                                </div>
-                                                <span className={`dd-badge ${aiAnalysis[pId].status === "Approved" ? "green" : aiAnalysis[pId].status === "Overridden" ? "amber" : "blue"}`}>
-                                                    {aiAnalysis[pId].status}
-                                                </span>
-                                            </button>
-                                        ))}
-                                    </div>
+                                    <div className="panel-title">Appointment History & Prescriptions ({filteredDoctorAppointments.length})</div>
                                 </div>
 
-                                {/* AI details pane */}
-                                <div className="dd-panel">
-                                    {selectedPatient && aiAnalysis[selectedPatient.id] ? (() => {
-                                        const a = aiAnalysis[selectedPatient.id];
+                                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                                    {[
+                                        { id: "all", label: `All (${doctorAppointments.length})` },
+                                        { id: "today", label: `Today (${todaysAppointments.length})` },
+                                        { id: "attended", label: `Attended (${attendedAppointments.length})` },
+                                        { id: "scheduled", label: `Scheduled (${scheduledAppointments.length})` }
+                                    ].map(f => (
+                                        <button
+                                            key={f.id}
+                                            onClick={() => setAptFilter(f.id)}
+                                            style={{
+                                                padding: "6px 14px",
+                                                borderRadius: "10px",
+                                                fontSize: "12.5px",
+                                                fontWeight: 700,
+                                                border: "none",
+                                                cursor: "pointer",
+                                                background: aptFilter === f.id ? "#10b981" : "#f1f5f9",
+                                                color: aptFilter === f.id ? "#ffffff" : "#475569",
+                                                transition: "all 0.2s"
+                                            }}
+                                        >
+                                            {f.label}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+                                {filteredDoctorAppointments.length > 0 ? (
+                                    filteredDoctorAppointments.map(apt => {
+                                        const isAttended = apt.status === "Attended" || apt.status === "Completed";
+                                        const rxData = apt.Prescription || (apt.Prescriptions && apt.Prescriptions[0]);
+
                                         return (
-                                            <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-                                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", paddingBottom: 16, borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
-                                                    <div>
-                                                        <div style={{ fontSize: 18, fontWeight: 800, color: "#f1f5f9" }}>{a.patientName}</div>
-                                                        <div style={{ fontSize: 11, color: "#475569", marginTop: 4 }}>Primary Clinician: {doctorProfile.name || "Attending Physician"}</div>
-                                                    </div>
-                                                    <span className={`dd-badge ${a.status === "Approved" ? "green" : a.status === "Overridden" ? "amber" : "blue"}`}>{a.status}</span>
-                                                </div>
-
+                                            <div key={apt.id} style={{ padding: "20px", borderRadius: "16px", background: "#f8fafc", border: "1px solid #e2e8f0", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "16px" }}>
                                                 <div>
-                                                    <div className="dd-sep"><div className="dd-sep-line" /><div className="dd-sep-label">AI Summary</div><div className="dd-sep-line" /></div>
-                                                    <div style={{ background: "rgba(0,0,0,0.3)", border: "1px solid rgba(255,255,255,0.05)", borderRadius: 12, padding: 16, fontSize: 13, color: "#94a3b8", lineHeight: 1.7 }}>{a.summary}</div>
+                                                    <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                                                        <div style={{ fontWeight: 800, fontSize: "16px", color: "#0f172a" }}>
+                                                            {apt.Patient?.User?.name || "Patient Consultation"}
+                                                        </div>
+                                                        <span className={`badge-pill badge-${isAttended ? 'approved' : apt.status === 'Scheduled' ? 'pending' : 'secondary'}`}>
+                                                            {apt.status || "Scheduled"}
+                                                        </span>
+                                                    </div>
+
+                                                    <div style={{ fontSize: "13px", color: "#475569", fontWeight: 600, marginTop: "6px" }}>
+                                                        📅 Date: {apt.appointmentDate ? new Date(apt.appointmentDate).toLocaleDateString() : 'Today'} · 🕒 Time: {apt.timeSlot || "09:00 AM"} · Reason: {apt.reason || "General Checkup"}
+                                                    </div>
+
+                                                    {rxData && (
+                                                        <div style={{ fontSize: "12.5px", color: "#047857", fontWeight: 700, marginTop: "8px", background: "#dcfce7", border: "1px solid #a7f3d0", padding: "6px 12px", borderRadius: "10px", display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                                                            <Pill size={14} /> Prescribed: <strong>{rxData.medicines}</strong> {rxData.dosageInstructions ? `— ${rxData.dosageInstructions}` : ''}
+                                                        </div>
+                                                    )}
                                                 </div>
 
-                                                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
-                                                    <div style={{ background: "rgba(0,0,0,0.25)", border: "1px solid rgba(255,255,255,0.05)", borderRadius: 14, padding: 16 }}>
-                                                        <div style={{ fontSize: 11, fontWeight: 700, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.15em", marginBottom: 14, display: "flex", alignItems: "center", gap: 6 }}>
-                                                            <Activity size={13} style={{ color: "#06b6d4" }} /> Biomarker Analysis
-                                                        </div>
-                                                        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-                                                            {a.anomalies.map((an, i) => (
-                                                                <div key={i}>
-                                                                    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
-                                                                        <span style={{ fontSize: 12, color: "#cbd5e1", fontWeight: 600 }}>{an.name}</span>
-                                                                        <span style={{ fontSize: 12, fontWeight: 700, color: an.status === "High" || an.status === "Anomaly" ? "#f87171" : "#34d399" }}>{an.value}</span>
-                                                                    </div>
-                                                                    <div className="dd-gauge-bar">
-                                                                        <div className="dd-gauge-fill" style={{ width: `${an.percent}%`, background: an.status === "High" || an.status === "Anomaly" ? "linear-gradient(90deg, #ef4444, #f97316)" : "linear-gradient(90deg, #0ea5e9, #10b981)", boxShadow: an.status === "High" ? "0 0 8px rgba(239,68,68,0.5)" : "0 0 8px rgba(14,165,233,0.5)" }} />
-                                                                    </div>
-                                                                    <div style={{ fontSize: 10, color: "#475569", marginTop: 4 }}>Ref: {an.standard} · <span style={{ textTransform: "uppercase", letterSpacing: "0.1em" }}>{an.status}</span></div>
-                                                                </div>
-                                                            ))}
-                                                        </div>
-                                                    </div>
+                                                <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+                                                    <button
+                                                        className="btn-sm-action btn-approve"
+                                                        onClick={() => {
+                                                            setPrescTargetApt(apt);
+                                                            setPrescMedicines(rxData?.medicines || "");
+                                                            setPrescDosageInstructions(rxData?.dosageInstructions || "");
+                                                            setShowPrescriptionModal(true);
+                                                        }}
+                                                    >
+                                                        <Pill size={14} /> {isAttended || rxData ? "View / Edit Prescription" : "Digital Prescription"}
+                                                    </button>
 
-                                                    <div style={{ background: "rgba(0,0,0,0.25)", border: "1px solid rgba(245,158,11,0.12)", borderRadius: 14, padding: 16 }}>
-                                                        <div style={{ fontSize: 11, fontWeight: 700, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.15em", marginBottom: 12, display: "flex", alignItems: "center", gap: 6 }}>
-                                                            <AlertTriangle size={13} style={{ color: "#f59e0b" }} /> Drug Warnings
-                                                        </div>
-                                                        <div style={{ fontSize: 12, color: "#fcd34d", background: "rgba(245,158,11,0.05)", border: "1px solid rgba(245,158,11,0.12)", borderRadius: 10, padding: 12, lineHeight: 1.65 }}>{a.drugWarnings}</div>
-                                                    </div>
-                                                </div>
-
-                                                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
-                                                    <div style={{ background: "rgba(0,0,0,0.25)", border: "1px solid rgba(255,255,255,0.05)", borderRadius: 14, padding: 16 }}>
-                                                        <div style={{ fontSize: 11, fontWeight: 700, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.15em", marginBottom: 10, display: "flex", alignItems: "center", gap: 6 }}>
-                                                            <BrainCircuit size={13} style={{ color: "#a5b4fc" }} /> Clinical Suggestions
-                                                        </div>
-                                                        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                                                            {a.suggestions.map(s => (
-                                                                <div key={s.id} style={{ display: "flex", gap: 8, alignItems: "flex-start", background: "rgba(255,255,255,0.03)", borderRadius: 8, padding: "8px 10px", border: "1px solid rgba(255,255,255,0.05)" }}>
-                                                                    <span style={{ background: "rgba(99,102,241,0.18)", color: "#a5b4fc", fontSize: 9, fontWeight: 800, padding: "2px 6px", borderRadius: 4, textTransform: "uppercase", letterSpacing: "0.1em", flexShrink: 0, marginTop: 1 }}>{s.type}</span>
-                                                                    <span style={{ fontSize: 12, color: "#94a3b8", lineHeight: 1.5 }}>{s.text}</span>
-                                                                </div>
-                                                            ))}
-                                                        </div>
-                                                    </div>
-
-                                                    <div style={{ background: "rgba(0,0,0,0.25)", border: "1px solid rgba(255,255,255,0.05)", borderRadius: 14, padding: 16, display: "flex", flexDirection: "column", gap: 14 }}>
-                                                        <div>
-                                                            <div style={{ fontSize: 11, fontWeight: 700, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.15em", marginBottom: 8, display: "flex", alignItems: "center", gap: 6 }}>
-                                                                <ShieldAlert size={13} style={{ color: "#f472b6" }} /> Side Effect Forecast
-                                                            </div>
-                                                            <div style={{ fontSize: 12, color: "#94a3b8", lineHeight: 1.6 }}>{a.sideEffects}</div>
-                                                        </div>
-                                                        <div style={{ borderTop: "1px solid rgba(255,255,255,0.05)", paddingTop: 12 }}>
-                                                            <div style={{ fontSize: 11, fontWeight: 700, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.15em", marginBottom: 6, display: "flex", alignItems: "center", gap: 6 }}>
-                                                                <Clock size={13} style={{ color: "#38bdf8" }} /> Recovery Estimate
-                                                            </div>
-                                                            <div style={{ fontSize: 13, color: "#e2e8f0", fontWeight: 700 }}>{a.recoveryTime}</div>
-                                                        </div>
-                                                    </div>
-                                                </div>
-
-                                                <div style={{ borderTop: "1px solid rgba(255,255,255,0.05)", paddingTop: 20 }}>
-                                                    <div className="dd-sep" style={{ marginBottom: 14 }}><div className="dd-sep-line" /><div className="dd-sep-label">Clinical Sign-Off</div><div className="dd-sep-line" /></div>
-                                                    <textarea className="dd-textarea" rows={3} placeholder="Add clinical observation, override justification, or verification note..."
-                                                        value={a.doctorNotes}
-                                                        onChange={e => setAiAnalysis(prev => ({ ...prev, [selectedPatient.id]: { ...prev[selectedPatient.id], doctorNotes: e.target.value } }))} />
-                                                    <div style={{ display: "flex", gap: 10, marginTop: 12 }}>
-                                                        <button className="dd-btn-lg primary" style={{ flex: 1 }} onClick={() => handleApproveAI(selectedPatient.id, a.doctorNotes)}>
-                                                            <Check size={15} /> Approve & Sign
+                                                    {!isAttended && (
+                                                        <button
+                                                            className="btn-sm-action btn-secondary"
+                                                            onClick={() => handleMarkAppointmentStatus(apt.id, "Attended")}
+                                                        >
+                                                            Mark Attended
                                                         </button>
-                                                        <button className="dd-btn-lg ghost" style={{ flex: 1 }} onClick={() => handleOverrideAI(selectedPatient.id, a.doctorNotes)}>
-                                                            Override AI
-                                                        </button>
-                                                    </div>
+                                                    )}
                                                 </div>
                                             </div>
                                         );
-                                    })() : (
-                                        <div className="dd-empty" style={{ minHeight: 300 }}>
-                                            <BrainCircuit size={44} className="dd-empty-icon" />
-                                            <div className="dd-empty-title">Select a diagnostic log</div>
-                                            <div className="dd-empty-sub">Choose a case from the left panel to load AI predictions and biomarker data.</div>
-                                        </div>
-                                    )}
+                                    })
+                                ) : (
+                                    <div style={{ textAlign: "center", color: "#94a3b8", padding: "40px 0" }}>
+                                        No appointments found in this view.
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* TAB: PATIENTS DIRECTORY */}
+                    {activeTab === "patients" && (
+                        <div className="panel-box">
+                            <div className="panel-header">
+                                <div className="panel-title-area">
+                                    <div className="panel-icon-badge">
+                                        <Users size={20} />
+                                    </div>
+                                    <div className="panel-title">Patient Records Directory ({filteredPatients.length})</div>
                                 </div>
                             </div>
-                        )}
 
-                        {/* ══ NURSE LOGS ══ */}
-                        {activeTab === "nurse-logs" && (
-                            <div className="dd-enter" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-                                {nurseLogs.length === 0 ? (
-                                    <div className="dd-panel">
-                                        <div className="dd-empty" style={{ minHeight: 260 }}>
-                                            <HeartPulse size={44} className="dd-empty-icon" />
-                                            <div className="dd-empty-title">All Clear — No Nurse Logs</div>
-                                            <div className="dd-empty-sub">No observation logs have been submitted by the nursing team.</div>
+                            <div className="table-responsive">
+                                <table className="custom-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Patient Name</th>
+                                            <th>Age / Gender</th>
+                                            <th>Room/Ward</th>
+                                            <th>Clinical Diagnosis</th>
+                                            <th>Health Flag</th>
+                                            <th style={{ textAlign: "right" }}>Chart Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {filteredPatients.map(p => (
+                                            <tr key={p.id}>
+                                                <td style={{ fontWeight: 800, color: "#0f172a" }}>{p.name}</td>
+                                                <td>{p.age}y / {p.gender}</td>
+                                                <td style={{ fontFamily: "monospace", fontSize: "13px" }}>{p.room || "Outpatient"}</td>
+                                                <td style={{ color: "#475569" }}>{p.diagnosis || "N/A"}</td>
+                                                <td>
+                                                    {p.warnings && p.warnings !== "None" ? (
+                                                        <span className="badge-pill badge-risk">Critical Warning</span>
+                                                    ) : (
+                                                        <span className="badge-pill badge-stable">Stable</span>
+                                                    )}
+                                                </td>
+                                                <td style={{ textAlign: "right" }}>
+                                                    <button
+                                                        className="btn-sm-action btn-secondary"
+                                                        onClick={() => setSelectedPatient(p)}
+                                                    >
+                                                        <Edit3 size={14} /> Edit Chart
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* TAB: REPORT DESK */}
+                    {activeTab === "uploads" && (
+                        <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
+                            <div className="panel-box">
+                                <div className="panel-header">
+                                    <div className="panel-title-area">
+                                        <div className="panel-icon-badge" style={{ background: "#e0f2fe", color: "#0284c7" }}>
+                                            <UploadCloud size={20} />
+                                        </div>
+                                        <div className="panel-title">Upload Patient Lab Report / Diagnostic Document</div>
+                                    </div>
+                                </div>
+
+                                <form onSubmit={handleUploadReport} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+                                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
+                                        <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                                            <label style={{ fontSize: "12px", fontWeight: 700, color: "#475569" }}>Target Patient</label>
+                                            <select
+                                                required
+                                                value={uploadForm.patientId}
+                                                onChange={e => setUploadForm({ ...uploadForm, patientId: e.target.value })}
+                                                style={{ padding: "12px", border: "1px solid #cbd5e1", borderRadius: "12px", outline: "none", fontSize: "14px" }}
+                                            >
+                                                <option value="">-- Choose Patient --</option>
+                                                {patients.map(p => (
+                                                    <option key={p.id} value={p.id}>{p.name} ({p.diagnosis || "General"})</option>
+                                                ))}
+                                            </select>
+                                        </div>
+
+                                        <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                                            <label style={{ fontSize: "12px", fontWeight: 700, color: "#475569" }}>Document Title / Symptoms</label>
+                                            <input
+                                                type="text"
+                                                required
+                                                value={uploadForm.name}
+                                                onChange={e => setUploadForm({ ...uploadForm, name: e.target.value })}
+                                                placeholder="e.g. Chest X-Ray / Routine Blood Panel"
+                                                style={{ padding: "12px", border: "1px solid #cbd5e1", borderRadius: "12px", outline: "none", fontSize: "14px" }}
+                                            />
                                         </div>
                                     </div>
-                                ) : (
-                                    <div className="dd-grid-3">
-                                        {nurseLogs.map(log => (
-                                            <div key={log.id} className={log.escalated ? "dd-alert-card" : "dd-panel"} style={{ gap: 14 }}>
-                                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+
+                                    <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                                        <label style={{ fontSize: "12px", fontWeight: 700, color: "#475569" }}>Select PDF / Image File</label>
+                                        <input
+                                            type="file"
+                                            required
+                                            accept=".pdf,.png,.jpg,.jpeg"
+                                            onChange={e => setUploadFile(e.target.files[0])}
+                                            style={{ padding: "12px", border: "1px dashed #10b981", borderRadius: "12px", background: "#f0fdf4", outline: "none" }}
+                                        />
+                                    </div>
+
+                                    <button
+                                        type="submit"
+                                        style={{ padding: "14px", background: "linear-gradient(135deg, #10b981, #059669)", border: "none", borderRadius: "12px", color: "#fff", fontWeight: 700, cursor: "pointer", boxShadow: "0 4px 12px rgba(16,185,129,0.3)" }}
+                                    >
+                                        Upload Report & Run Triage Assessment
+                                    </button>
+                                </form>
+                            </div>
+
+                            <div className="panel-box">
+                                <div className="panel-header">
+                                    <div className="panel-title-area">
+                                        <div className="panel-icon-badge" style={{ background: "#ecfdf5", color: "#059669" }}>
+                                            <FileText size={20} />
+                                        </div>
+                                        <div className="panel-title">Uploaded Diagnostic Reports ({reports.length})</div>
+                                    </div>
+                                </div>
+
+                                <div className="table-responsive">
+                                    <table className="custom-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Document Title</th>
+                                                <th>Patient Name</th>
+                                                <th>Uploaded At</th>
+                                                <th>Status</th>
+                                                <th style={{ textAlign: "right" }}>Actions</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {reports.length > 0 ? (
+                                                reports.map(r => (
+                                                    <tr key={r.id}>
+                                                        <td style={{ fontWeight: 800, color: "#0f172a" }}>{r.name}</td>
+                                                        <td>{r.patientName}</td>
+                                                        <td style={{ fontSize: "13px", color: "#64748b" }}>{r.uploadedAt}</td>
+                                                        <td>
+                                                            <span className={`badge-pill badge-${r.status === 'Completed' ? 'approved' : 'pending'}`}>
+                                                                {r.status}
+                                                            </span>
+                                                        </td>
+                                                        <td style={{ textAlign: "right" }}>
+                                                            {r.documentUrl && (
+                                                                <a
+                                                                    href={r.documentUrl.startsWith('http') ? r.documentUrl : `http://localhost:5000${r.documentUrl}`}
+                                                                    target="_blank"
+                                                                    rel="noreferrer"
+                                                                    className="btn-sm-action btn-secondary"
+                                                                >
+                                                                    <ExternalLink size={14} /> View File
+                                                                </a>
+                                                            )}
+                                                        </td>
+                                                    </tr>
+                                                ))
+                                            ) : (
+                                                <tr>
+                                                    <td colSpan={5} style={{ textAlign: "center", color: "#94a3b8", padding: "32px" }}>
+                                                        No lab reports uploaded yet.
+                                                    </td>
+                                                </tr>
+                                            )}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* TAB: AI DIAGNOSTICS DESK */}
+                    {activeTab === "ai-diagnostics" && (
+                        <div className="panel-box">
+                            <div className="panel-header">
+                                <div className="panel-title-area">
+                                    <div className="panel-icon-badge" style={{ background: "#f3e8ff", color: "#8b5cf6" }}>
+                                        <BrainCircuit size={20} />
+                                    </div>
+                                    <div className="panel-title">AI Diagnostics & Triage Decision Desk ({reports.length})</div>
+                                </div>
+                            </div>
+
+                            <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+                                {reports.length > 0 ? (
+                                    reports.map(r => {
+                                        const analysis = aiAnalysis[r.id] || {};
+                                        return (
+                                            <div key={r.id} style={{ padding: "24px", borderRadius: "18px", background: "#f8fafc", border: "1px solid #e2e8f0", display: "flex", flexDirection: "column", gap: "16px" }}>
+                                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
                                                     <div>
-                                                        {log.escalated && <div style={{ fontSize: 9, fontWeight: 700, color: "#f87171", textTransform: "uppercase", letterSpacing: "0.15em", marginBottom: 4 }}>Escalated Alert</div>}
-                                                        <div style={{ fontSize: 14, fontWeight: 700, color: "#f1f5f9" }}>{log.patientName}</div>
-                                                        <div style={{ fontSize: 10, color: "#475569", marginTop: 2 }}>Logged by: {log.loggedBy}</div>
+                                                        <span style={{ fontSize: "12px", fontWeight: 700, color: "#8b5cf6", textTransform: "uppercase", letterSpacing: "0.06em" }}>Triage Assessment</span>
+                                                        <h4 style={{ fontSize: "18px", fontWeight: 800, color: "#0f172a", marginTop: "2px" }}>{r.patientName} — {r.name}</h4>
                                                     </div>
-                                                    {log.escalated ? (
-                                                        <span className="dd-badge red"><span className="dd-badge-dot" />{log.escalationStatus || "Urgent"}</span>
+                                                    <span className={`badge-pill badge-${analysis.status === 'Approved' ? 'approved' : analysis.status === 'Overridden' ? 'rejected' : 'pending'}`}>
+                                                        {analysis.status || "Pending Approval"}
+                                                    </span>
+                                                </div>
+
+                                                <div style={{ fontSize: "14px", color: "#334155", lineHeight: "1.6", background: "#ffffff", padding: "16px", borderRadius: "12px", border: "1px solid #f1f5f9" }}>
+                                                    <strong>AI Summary & Recommendation:</strong> {analysis.summary || "AI analysis completed. Please review findings."}
+                                                </div>
+
+                                                <div style={{ display: "flex", gap: "12px", justifyContent: "flex-end" }}>
+                                                    <button
+                                                        className="btn-sm-action btn-approve"
+                                                        onClick={() => handleApproveAI(r.id, "Doctor approved AI recommendation")}
+                                                    >
+                                                        <Check size={14} /> Approve AI Findings
+                                                    </button>
+                                                    <button
+                                                        className="btn-sm-action btn-secondary"
+                                                        onClick={() => handleOverrideAI(r.id, "Doctor overridden AI decision")}
+                                                    >
+                                                        <X size={14} /> Override Assessment
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        );
+                                    })
+                                ) : (
+                                    <div style={{ textAlign: "center", color: "#94a3b8", padding: "40px 0" }}>
+                                        No AI diagnostic assessments available yet.
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* TAB: NURSE OBSERVATIONS */}
+                    {activeTab === "nurse-logs" && (
+                        <div className="panel-box">
+                            <div className="panel-header">
+                                <div className="panel-title-area">
+                                    <div className="panel-icon-badge" style={{ background: "#fee2e2", color: "#ef4444" }}>
+                                        <ClipboardList size={20} />
+                                    </div>
+                                    <div className="panel-title">Nurse Observations & Clinical Vitals Telemetry ({nurseLogs.length})</div>
+                                </div>
+                            </div>
+
+                            <div className="table-responsive">
+                                <table className="custom-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Patient Name</th>
+                                            <th>Vitals Recorded</th>
+                                            <th>Clinical Notes</th>
+                                            <th>Logged By</th>
+                                            <th>Date & Time</th>
+                                            <th>Escalation</th>
+                                            <th style={{ textAlign: "right" }}>Doctor Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {nurseLogs.length > 0 ? (
+                                            nurseLogs.map(log => (
+                                                <tr key={log.id}>
+                                                    <td style={{ fontWeight: 800, color: "#0f172a" }}>{log.patientName}</td>
+                                                    <td style={{ fontFamily: "monospace", fontSize: "13.5px", color: "#047857", fontWeight: 700 }}>
+                                                        {log.vitals || log.vitalsNotes}
+                                                    </td>
+                                                    <td style={{ fontSize: "13px", color: "#475569", maxWidth: "280px" }}>
+                                                        {log.notes || "Routine ward round observation"}
+                                                    </td>
+                                                    <td style={{ fontSize: "13px" }}>{log.loggedBy || "Staff Nurse"}</td>
+                                                    <td style={{ fontSize: "12.5px", color: "#64748b" }}>{log.loggedAt || new Date(log.createdAt).toLocaleString()}</td>
+                                                    <td>
+                                                        {log.escalated ? (
+                                                            <span className="badge-pill badge-rejected">High Priority Alert</span>
+                                                        ) : (
+                                                            <span className="badge-pill badge-approved">{log.escalationStatus || "Normal"}</span>
+                                                        )}
+                                                    </td>
+                                                    <td style={{ textAlign: "right" }}>
+                                                        {log.escalated ? (
+                                                            <button
+                                                                className="btn-sm-action btn-approve"
+                                                                onClick={() => handleAcknowledgeEscalation(log.id)}
+                                                            >
+                                                                <Check size={14} /> Acknowledge Alert
+                                                            </button>
+                                                        ) : (
+                                                            <span style={{ fontSize: "12px", color: "#94a3b8" }}>Reviewed</span>
+                                                        )}
+                                                    </td>
+                                                </tr>
+                                            ))
+                                        ) : (
+                                            <tr>
+                                                <td colSpan={7} style={{ textAlign: "center", color: "#94a3b8", padding: "32px" }}>
+                                                    No nurse logs or vital observations recorded yet.
+                                                </td>
+                                            </tr>
+                                        )}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* TAB: PROFILE & SETTINGS */}
+                    {activeTab === "profile" && (
+                        <div className="panel-box">
+                            <div className="panel-header">
+                                <div className="panel-title-area">
+                                    <div className="panel-icon-badge">
+                                        <UserRound size={20} />
+                                    </div>
+                                    <div className="panel-title">Clinician Profile & Office Hours</div>
+                                </div>
+                            </div>
+
+                            <form onSubmit={handleUpdateDoctorProfile} style={{ display: "flex", flexDirection: "column", gap: "16px", maxWidth: "600px" }}>
+                                <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                                    <label style={{ fontSize: "12px", fontWeight: 700, color: "#475569" }}>Doctor Name</label>
+                                    <input
+                                        type="text"
+                                        required
+                                        value={profileForm.name}
+                                        onChange={e => setProfileForm({ ...profileForm, name: e.target.value })}
+                                        style={{ padding: "12px", border: "1px solid #cbd5e1", borderRadius: "12px", outline: "none", fontSize: "14px" }}
+                                    />
+                                </div>
+
+                                <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                                    <label style={{ fontSize: "12px", fontWeight: 700, color: "#475569" }}>Clinical Specialization</label>
+                                    <input
+                                        type="text"
+                                        required
+                                        value={profileForm.specialization}
+                                        onChange={e => setProfileForm({ ...profileForm, specialization: e.target.value })}
+                                        style={{ padding: "12px", border: "1px solid #cbd5e1", borderRadius: "12px", outline: "none", fontSize: "14px" }}
+                                    />
+                                </div>
+
+                                <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                                    <label style={{ fontSize: "12px", fontWeight: 700, color: "#475569" }}>Medical License Number</label>
+                                    <input
+                                        type="text"
+                                        required
+                                        value={profileForm.licenseNumber}
+                                        onChange={e => setProfileForm({ ...profileForm, licenseNumber: e.target.value })}
+                                        style={{ padding: "12px", border: "1px solid #cbd5e1", borderRadius: "12px", outline: "none", fontSize: "14px", fontFamily: "monospace" }}
+                                    />
+                                </div>
+
+                                <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                                    <label style={{ fontSize: "12px", fontWeight: 700, color: "#475569" }}>Consultation Hours & Days</label>
+                                    <textarea
+                                        rows={3}
+                                        value={profileForm.availability}
+                                        onChange={e => setProfileForm({ ...profileForm, availability: e.target.value })}
+                                        style={{ padding: "12px", border: "1px solid #cbd5e1", borderRadius: "12px", outline: "none", fontSize: "14px" }}
+                                    />
+                                </div>
+
+                                <button
+                                    type="submit"
+                                    disabled={savingDoctorProfile}
+                                    style={{ padding: "14px", background: "linear-gradient(135deg, #10b981, #059669)", border: "none", borderRadius: "12px", color: "#fff", fontWeight: 700, cursor: savingDoctorProfile ? "not-allowed" : "pointer", marginTop: "10px", boxShadow: "0 4px 12px rgba(16,185,129,0.3)" }}
+                                >
+                                    {savingDoctorProfile ? "Saving Profile..." : "Save Profile Changes"}
+                                </button>
+                            </form>
+                        </div>
+                    )}
+                </div>
+            </div>
+
+            {/* Order Hospital Admission Modal */}
+            {showAdmissionModal && (
+                <div style={{
+                    position: "fixed",
+                    top: 0, left: 0, right: 0, bottom: 0,
+                    background: "rgba(15, 23, 42, 0.6)",
+                    backdropFilter: "blur(8px)",
+                    display: "flex", justifyContent: "center", alignItems: "center",
+                    zIndex: 1000
+                }}>
+                    <div style={{
+                        background: "#ffffff",
+                        borderRadius: "24px",
+                        padding: "32px",
+                        maxWidth: "520px",
+                        width: "100%",
+                        margin: "20px",
+                        boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.25)",
+                        border: "1px solid #e2e8f0"
+                    }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
+                            <h3 style={{ fontSize: "20px", fontWeight: 800, color: "#064e3b" }}>Order Hospital Admission</h3>
+                            <button onClick={() => setShowAdmissionModal(false)} style={{ background: "none", border: "none", color: "#64748b", cursor: "pointer" }}><X size={20} /></button>
+                        </div>
+                        <form onSubmit={handleOrderAdmission} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+                            <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                                <label style={{ fontSize: "12px", fontWeight: 700, color: "#475569" }}>Select Patient (From Database)</label>
+                                {patients && patients.length > 0 ? (
+                                    <select
+                                        required
+                                        value={admissionForm.patientId}
+                                        onChange={e => {
+                                            const selId = e.target.value;
+                                            const selP = patients.find(p => String(p.id) === String(selId));
+                                            setAdmissionForm({
+                                                ...admissionForm,
+                                                patientId: selId,
+                                                patientName: selP?.name || ""
+                                            });
+                                        }}
+                                        style={{ padding: "12px", border: "1px solid #cbd5e1", borderRadius: "12px", outline: "none", fontSize: "14px" }}
+                                    >
+                                        <option value="">-- Choose Registered Patient --</option>
+                                        {patients.map(p => (
+                                            <option key={p.id} value={p.id}>
+                                                {p.name} ({p.age}y - {p.gender} | Diagnosis: {p.diagnosis || "General"})
+                                            </option>
+                                        ))}
+                                    </select>
+                                ) : (
+                                    <input
+                                        type="text"
+                                        required
+                                        value={admissionForm.patientName}
+                                        onChange={e => setAdmissionForm({ ...admissionForm, patientName: e.target.value })}
+                                        placeholder="e.g. John Doe"
+                                        style={{ padding: "12px", border: "1px solid #cbd5e1", borderRadius: "12px", outline: "none", fontSize: "14px" }}
+                                    />
+                                )}
+                            </div>
+
+                            <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                                <label style={{ fontSize: "12px", fontWeight: 700, color: "#475569" }}>Select Assigned Nurse (From Database)</label>
+                                <select
+                                    required
+                                    value={admissionForm.assignedNurseId}
+                                    onChange={e => {
+                                        const selected = availableNurses.find(n => n.id === e.target.value);
+                                        setAdmissionForm({
+                                            ...admissionForm,
+                                            assignedNurseId: e.target.value,
+                                            assignedNurseName: selected?.name || ""
+                                        });
+                                    }}
+                                    style={{ padding: "12px", border: "1px solid #cbd5e1", borderRadius: "12px", outline: "none", fontSize: "14px" }}
+                                >
+                                    <option value="">-- Choose Available Nurse (Max 2 Patients) --</option>
+                                    {availableNurses.map(n => (
+                                        <option key={n.id} value={n.id}>
+                                            {n.capacityLabel || `Nurse ${n.name} (${n.department})`}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                                <label style={{ fontSize: "12px", fontWeight: 700, color: "#475569" }}>Hospital Ward / Unit</label>
+                                <input
+                                    type="text"
+                                    required
+                                    value={admissionForm.ward}
+                                    onChange={e => setAdmissionForm({ ...admissionForm, ward: e.target.value })}
+                                    placeholder="e.g. Ward 4B - ICU Unit"
+                                    style={{ padding: "12px", border: "1px solid #cbd5e1", borderRadius: "12px", outline: "none", fontSize: "14px" }}
+                                />
+                            </div>
+
+                            <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                                <label style={{ fontSize: "12px", fontWeight: 700, color: "#475569" }}>Admission Reason & Directives</label>
+                                <textarea
+                                    rows={3}
+                                    required
+                                    value={admissionForm.admissionReason}
+                                    onChange={e => setAdmissionForm({ ...admissionForm, admissionReason: e.target.value })}
+                                    placeholder="Detail clinical rationale and instructions for the assigned nurse..."
+                                    style={{ padding: "12px", border: "1px solid #cbd5e1", borderRadius: "12px", outline: "none", fontSize: "14px" }}
+                                />
+                            </div>
+
+                            <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px", marginTop: "12px" }}>
+                                <button type="button" onClick={() => setShowAdmissionModal(false)} disabled={orderingAdmission} style={{ padding: "10px 18px", background: "#f1f5f9", border: "none", borderRadius: "12px", fontWeight: 600, color: "#475569", cursor: orderingAdmission ? "not-allowed" : "pointer" }}>
+                                    Cancel
+                                </button>
+                                <button type="submit" disabled={orderingAdmission} style={{ padding: "10px 20px", background: orderingAdmission ? "#94a3b8" : "#059669", border: "none", borderRadius: "12px", fontWeight: 700, color: "#ffffff", cursor: orderingAdmission ? "not-allowed" : "pointer", opacity: orderingAdmission ? 0.7 : 1, boxShadow: "0 4px 12px rgba(16,185,129,0.3)" }}>
+                                    {orderingAdmission ? "Sending Order..." : "Send Order to Nurse"}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+
+            {/* Write Prescription Modal */}
+            {showPrescriptionModal && prescTargetApt && (
+                <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(15, 23, 42, 0.6)", backdropFilter: "blur(8px)", display: "flex", justifyContent: "center", alignItems: "center", zIndex: 1000 }}>
+                    <div style={{ background: "#ffffff", borderRadius: "24px", padding: "32px", maxWidth: "540px", width: "100%", margin: "20px", boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.25)", border: "1px solid #e2e8f0" }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
+                            <div>
+                                <h3 style={{ fontSize: "20px", fontWeight: 800, color: "#064e3b" }}>Digital Prescription</h3>
+                                <p style={{ fontSize: "12px", color: "#059669", marginTop: "2px" }}>Issuing for: <strong>{prescTargetApt.Patient?.User?.name || "Patient"}</strong></p>
+                            </div>
+                            <button onClick={() => setShowPrescriptionModal(false)} style={{ background: "#f1f5f9", border: "none", width: "32px", height: "32px", borderRadius: "10px", color: "#64748b", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><X size={18} /></button>
+                        </div>
+
+                        <form onSubmit={handleWritePrescription} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+                            <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                                <label style={{ fontSize: "12px", fontWeight: 700, color: "#475569" }}>Prescribed Medications (Comma-separated)</label>
+                                <input
+                                    required
+                                    value={prescMedicines}
+                                    onChange={(e) => setPrescMedicines(e.target.value)}
+                                    placeholder="e.g. Paracetamol 500mg, Amoxicillin 250mg"
+                                    style={{ padding: "12px", border: "1.5px solid #cbd5e1", borderRadius: "12px", outline: "none", fontSize: "14px" }}
+                                />
+                            </div>
+
+                            <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                                <label style={{ fontSize: "12px", fontWeight: 700, color: "#475569" }}>Dosage & Special Instructions</label>
+                                <textarea
+                                    rows={4}
+                                    value={prescDosageInstructions}
+                                    onChange={(e) => setPrescDosageInstructions(e.target.value)}
+                                    placeholder="e.g. Take Paracetamol twice daily after meals for 5 days."
+                                    style={{ padding: "12px", border: "1.5px solid #cbd5e1", borderRadius: "12px", outline: "none", fontSize: "14px" }}
+                                />
+                            </div>
+
+                            <button
+                                type="submit"
+                                disabled={prescSubmitting}
+                                style={{
+                                    padding: "14px",
+                                    background: prescSubmitting ? "#94a3b8" : "linear-gradient(135deg, #10b981, #059669)",
+                                    border: "none",
+                                    borderRadius: "12px",
+                                    color: "#fff",
+                                    fontWeight: 700,
+                                    cursor: prescSubmitting ? "not-allowed" : "pointer",
+                                    marginTop: "10px",
+                                    boxShadow: "0 4px 12px rgba(16,185,129,0.3)"
+                                }}
+                            >
+                                {prescSubmitting ? "Issuing Prescription..." : "Issue Prescription & Mark Attended"}
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            )}
+
+            {/* Patient Chart & History Modal (Edit Chart) */}
+            {selectedPatient && (
+                <div style={{
+                    position: "fixed",
+                    top: 0, left: 0, right: 0, bottom: 0,
+                    background: "rgba(15, 23, 42, 0.6)",
+                    backdropFilter: "blur(8px)",
+                    display: "flex", justifyContent: "center", alignItems: "center",
+                    zIndex: 1000
+                }}>
+                    <div style={{
+                        background: "#ffffff",
+                        borderRadius: "24px",
+                        padding: "32px",
+                        maxWidth: "840px",
+                        width: "100%",
+                        maxHeight: "90vh",
+                        overflowY: "auto",
+                        margin: "20px",
+                        boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.25)",
+                        border: "1px solid #e2e8f0",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: "20px"
+                    }}>
+                        {/* Modal Header */}
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+                            <div>
+                                <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                                    <h3 style={{ fontSize: "22px", fontWeight: 800, color: "#064e3b" }}>
+                                        {selectedPatient.name}
+                                    </h3>
+                                    <span className="badge-pill badge-stable" style={{ fontSize: "11.5px" }}>
+                                        {selectedPatient.gender} · {selectedPatient.age}y
+                                    </span>
+                                </div>
+                                <p style={{ fontSize: "13px", color: "#64748b", marginTop: "4px" }}>
+                                    Room/Ward: <strong>{selectedPatient.room || "Outpatient"}</strong> · Diagnosis: <strong>{selectedPatient.diagnosis || "General Consult"}</strong>
+                                </p>
+                            </div>
+                            <button
+                                onClick={() => setSelectedPatient(null)}
+                                style={{ background: "#f1f5f9", border: "none", width: "36px", height: "36px", borderRadius: "12px", color: "#64748b", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
+                            >
+                                <X size={18} />
+                            </button>
+                        </div>
+
+                        {/* Privacy Scoped Banner */}
+                        <div style={{
+                            background: "linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%)",
+                            border: "1px solid #a7f3d0",
+                            borderRadius: "14px",
+                            padding: "12px 16px",
+                            fontSize: "12.5px",
+                            color: "#047857",
+                            fontWeight: 700,
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "10px"
+                        }}>
+                            <ShieldAlert size={18} style={{ color: "#059669", flexShrink: 0 }} />
+                            <span>Clinician Privacy Scoped: Showing old consultation dates & prescribed medications for <strong>{doctorProfile.name || "Attending Doctor"}</strong> only.</span>
+                        </div>
+
+                        {/* Modal Sub-Tabs */}
+                        <div style={{ display: "flex", gap: "10px", borderBottom: "2px solid #f1f5f9", paddingBottom: "10px" }}>
+                            <button
+                                type="button"
+                                onClick={() => setModalSubTab("history")}
+                                style={{
+                                    padding: "8px 18px",
+                                    borderRadius: "12px",
+                                    fontSize: "13.5px",
+                                    fontWeight: 700,
+                                    border: "none",
+                                    cursor: "pointer",
+                                    background: modalSubTab === "history" ? "#10b981" : "#f1f5f9",
+                                    color: modalSubTab === "history" ? "#ffffff" : "#64748b",
+                                    display: "flex",
+                                    alignItems: "center",
+                                    gap: "8px",
+                                    transition: "all 0.2s"
+                                }}
+                            >
+                                <CalendarClock size={16} /> Past Consultations & Medications ({selectedPatientAppointments.length})
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={() => setModalSubTab("edit")}
+                                style={{
+                                    padding: "8px 18px",
+                                    borderRadius: "12px",
+                                    fontSize: "13.5px",
+                                    fontWeight: 700,
+                                    border: "none",
+                                    cursor: "pointer",
+                                    background: modalSubTab === "edit" ? "#10b981" : "#f1f5f9",
+                                    color: modalSubTab === "edit" ? "#ffffff" : "#64748b",
+                                    display: "flex",
+                                    alignItems: "center",
+                                    gap: "8px",
+                                    transition: "all 0.2s"
+                                }}
+                            >
+                                <Edit3 size={16} /> Edit Chart Details
+                            </button>
+                        </div>
+
+                        {/* SUB-TAB 1: PAST APPOINTMENTS & MEDICATIONS */}
+                        {modalSubTab === "history" && (
+                            <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+                                {selectedPatientAppointments.length > 0 ? (
+                                    selectedPatientAppointments.map(apt => {
+                                        const isAttended = apt.status === "Attended" || apt.status === "Completed";
+                                        const rxData = apt.Prescription || (apt.Prescriptions && apt.Prescriptions[0]);
+                                        const medItems = rxData?.Medications || [];
+
+                                        return (
+                                            <div
+                                                key={apt.id}
+                                                style={{
+                                                    background: "#f8fafc",
+                                                    border: "1px solid #e2e8f0",
+                                                    borderRadius: "16px",
+                                                    padding: "20px",
+                                                    display: "flex",
+                                                    flexDirection: "column",
+                                                    gap: "12px"
+                                                }}
+                                            >
+                                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
+                                                    <div>
+                                                        <div style={{ fontSize: "15px", fontWeight: 800, color: "#0f172a", display: "flex", alignItems: "center", gap: "8px" }}>
+                                                            <CalendarClock size={16} style={{ color: "#10b981" }} />
+                                                            Appointment Date: {apt.appointmentDate ? new Date(apt.appointmentDate).toLocaleDateString("en-US", { year: 'numeric', month: 'long', day: 'numeric' }) : "Consultation Date"}
+                                                        </div>
+                                                        <div style={{ fontSize: "12.5px", color: "#64748b", marginTop: "2px" }}>
+                                                            Time Slot: <strong>{apt.timeSlot || "09:00 AM"}</strong> · Reason: <strong>{apt.reason || apt.notes || "General Consultation"}</strong>
+                                                        </div>
+                                                    </div>
+
+                                                    <span className={`badge-pill badge-${isAttended ? 'approved' : apt.status === 'Scheduled' ? 'pending' : 'secondary'}`}>
+                                                        {apt.status || "Scheduled"}
+                                                    </span>
+                                                </div>
+
+                                                {/* Medications given on this appointment date */}
+                                                <div style={{
+                                                    background: rxData ? "#f0fdf4" : "#ffffff",
+                                                    border: `1.5px dashed ${rxData ? "#a7f3d0" : "#cbd5e1"}`,
+                                                    borderRadius: "12px",
+                                                    padding: "14px",
+                                                    display: "flex",
+                                                    flexDirection: "column",
+                                                    gap: "8px"
+                                                }}>
+                                                    <div style={{ fontSize: "12px", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.06em", color: rxData ? "#047857" : "#64748b", display: "flex", alignItems: "center", gap: "6px" }}>
+                                                        <Pill size={15} /> Prescribed Medications on {apt.appointmentDate ? new Date(apt.appointmentDate).toLocaleDateString() : 'this Date'}
+                                                    </div>
+
+                                                    {rxData ? (
+                                                        <>
+                                                            <div style={{ fontSize: "14px", fontWeight: 700, color: "#064e3b" }}>
+                                                                💊 {rxData.medicines}
+                                                            </div>
+                                                            {rxData.dosageInstructions && (
+                                                                <div style={{ fontSize: "12.5px", color: "#047857", fontWeight: 600 }}>
+                                                                    <strong>Dosage Instructions:</strong> {rxData.dosageInstructions}
+                                                                </div>
+                                                            )}
+                                                            {medItems.length > 0 && (
+                                                                <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginTop: "4px" }}>
+                                                                    {medItems.map(m => (
+                                                                        <span key={m.id} style={{ background: "#dcfce7", color: "#166534", padding: "3px 8px", borderRadius: "6px", fontSize: "11.5px", fontWeight: 700 }}>
+                                                                            {m.name} ({m.dosage || m.frequency || "Prescribed"})
+                                                                        </span>
+                                                                    ))}
+                                                                </div>
+                                                            )}
+                                                        </>
                                                     ) : (
-                                                        <span className="dd-badge green">Normal</span>
+                                                        <div style={{ fontSize: "12.5px", color: "#94a3b8", fontStyle: "italic" }}>
+                                                            No medications prescribed for this appointment date.
+                                                        </div>
                                                     )}
                                                 </div>
-                                                <div className="dd-vitals-box">{log.vitals}</div>
-                                                <div style={{ fontSize: 12, color: "#94a3b8", fontStyle: "italic", lineHeight: 1.6, borderLeft: "2px solid rgba(255,255,255,0.06)", paddingLeft: 10 }}>"{log.notes}"</div>
-                                                <div style={{ fontSize: 10, color: "#475569", fontFamily: "monospace" }}>{log.loggedAt}</div>
-                                                {log.escalated && (
-                                                    <button className="dd-btn-sm dd-btn-danger" onClick={() => handleAcknowledgeEscalation(log.id)}>
-                                                        <Check size={13} /> Acknowledge
-                                                    </button>
-                                                )}
                                             </div>
-                                        ))}
+                                        );
+                                    })
+                                ) : (
+                                    <div style={{ textAlign: "center", color: "#94a3b8", padding: "36px", background: "#f8fafc", borderRadius: "16px", border: "1px dashed #cbd5e1" }}>
+                                        No previous appointments recorded with {doctorProfile.name || "you"} for this patient.
                                     </div>
                                 )}
                             </div>
                         )}
 
-                        {/* ══ MY PROFILE ══ */}
-                        {activeTab === "profile" && (
-                            <div className="dd-enter" style={{ maxWidth: 720, margin: "0 auto" }}>
-                                <div className="dd-panel">
-                                    <div className="dd-panel-header">
-                                        <div>
-                                            <div className="dd-panel-title">
-                                                <UserRound size={18} style={{ color: "#059669" }} />
-                                                Edit Clinician Credentials
-                                            </div>
-                                            <div className="dd-panel-sub">Update your public profile, license, and consultation availability</div>
-                                        </div>
-                                    </div>
-
-                                    <form onSubmit={handleUpdateDoctorProfile} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-                                        <div className="dd-form-row">
-                                            <div className="dd-input-group">
-                                                <label className="dd-label">Full Name</label>
-                                                <input
-                                                    className="dd-input"
-                                                    required
-                                                    value={profileForm.name}
-                                                    onChange={e => setProfileForm({ ...profileForm, name: e.target.value })}
-                                                    placeholder="Doctor Name"
-                                                />
-                                            </div>
-                                            <div className="dd-input-group">
-                                                <label className="dd-label">Specialization</label>
-                                                <select
-                                                    className="dd-select"
-                                                    value={profileForm.specialization}
-                                                    onChange={e => setProfileForm({ ...profileForm, specialization: e.target.value })}
-                                                >
-                                                    <option>General Physician</option>
-                                                    <option>Cardiologist</option>
-                                                    <option>Endocrinologist</option>
-                                                    <option>Pulmonologist</option>
-                                                    <option>Nephrologist</option>
-                                                    <option>Pediatrician</option>
-                                                    <option>Dermatologist</option>
-                                                    <option>Orthopedist</option>
-                                                    <option>Ophthalmologist</option>
-                                                    <option>Neurologist</option>
-                                                </select>
-                                            </div>
-                                        </div>
-
-                                        <div className="dd-form-row">
-                                            <div className="dd-input-group">
-                                                <label className="dd-label">Medical License Number</label>
-                                                <input
-                                                    className="dd-input"
-                                                    required
-                                                    value={profileForm.licenseNumber}
-                                                    onChange={e => setProfileForm({ ...profileForm, licenseNumber: e.target.value })}
-                                                    placeholder="LIC-998877"
-                                                />
-                                            </div>
-                                            <div className="dd-input-group">
-                                                <label className="dd-label">Contact Phone</label>
-                                                <input
-                                                    className="dd-input"
-                                                    value={profileForm.phone}
-                                                    onChange={e => setProfileForm({ ...profileForm, phone: e.target.value })}
-                                                    placeholder="+1 (555) 019-2834"
-                                                />
-                                            </div>
-                                        </div>
-
-                                        <div className="dd-input-group">
-                                            <label className="dd-label">Consultation & Office Hours</label>
-                                            <textarea
-                                                className="dd-textarea"
-                                                rows={3}
-                                                value={profileForm.availability}
-                                                onChange={e => setProfileForm({ ...profileForm, availability: e.target.value })}
-                                                placeholder="Mon - Fri (09:00 - 17:00), Sat (10:00 - 13:00)"
-                                            />
-                                        </div>
-
-                                        <hr className="dd-divider" />
-
-                                        <div style={{ display: "flex", justifyContent: "flex-end" }}>
-                                            <button type="submit" className="dd-btn-lg primary" disabled={savingDoctorProfile}>
-                                                {savingDoctorProfile ? "Saving Profile..." : "Save Profile Changes"}
-                                            </button>
-                                        </div>
-                                    </form>
-                                </div>
-                            </div>
-                        )}
-
-                    </div>
-                </main>
-
-                {/* Order Hospital Admission & Assign Nurse Modal */}
-                {showAdmissionModal && (
-                    <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(15, 23, 42, 0.7)", display: "flex", justifyContent: "center", alignItems: "center", zIndex: 1000 }}>
-                        <div style={{ background: "#ffffff", borderRadius: "24px", padding: "32px", maxWidth: "520px", width: "100%", margin: "20px", boxShadow: "0 10px 25px rgba(0,0,0,0.1)", border: "1px solid #e2e8f0" }}>
-                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
-                                <h3 style={{ fontSize: "20px", fontWeight: 800, color: "#064e3b" }}>Order Hospital Admission</h3>
-                                <button onClick={() => setShowAdmissionModal(false)} style={{ background: "none", border: "none", color: "#64748b", cursor: "pointer" }}><X size={20} /></button>
-                            </div>
-                            <form onSubmit={handleOrderAdmission} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-                                <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                                    <label style={{ fontSize: "12px", fontWeight: 600, color: "#475569" }}>Select Patient (From Database)</label>
-                                    {patients && patients.length > 0 ? (
-                                        <select
-                                            required
-                                            value={admissionForm.patientId}
-                                            onChange={e => {
-                                                const selId = e.target.value;
-                                                const selP = patients.find(p => String(p.id) === String(selId));
-                                                setAdmissionForm({
-                                                    ...admissionForm,
-                                                    patientId: selId,
-                                                    patientName: selP?.name || ""
-                                                });
-                                            }}
-                                            style={{ padding: "12px", border: "1.5px solid #cbd5e1", borderRadius: "12px", outline: "none", fontSize: "14px" }}
-                                        >
-                                            <option value="">-- Choose Registered Patient --</option>
-                                            {patients.map(p => (
-                                                <option key={p.id} value={p.id}>
-                                                    {p.name} ({p.age}y - {p.gender} | Diagnosis: {p.diagnosis || "General"})
-                                                </option>
-                                            ))}
-                                        </select>
-                                    ) : (
-                                        <input 
-                                            type="text" 
-                                            required
-                                            value={admissionForm.patientName} 
-                                            onChange={e => setAdmissionForm({ ...admissionForm, patientName: e.target.value })}
-                                            placeholder="e.g. John Doe"
+                        {/* SUB-TAB 2: EDIT PATIENT BIO / CHART */}
+                        {modalSubTab === "edit" && (
+                            <form onSubmit={handleUpdatePatientBio} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+                                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px" }}>
+                                    <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                                        <label style={{ fontSize: "12px", fontWeight: 700, color: "#475569" }}>Hospital Room / Ward</label>
+                                        <input
+                                            type="text"
+                                            value={editPatient.room}
+                                            onChange={e => setEditPatient({ ...editPatient, room: e.target.value })}
+                                            placeholder="e.g. Ward 3A - Bed 4"
                                             style={{ padding: "12px", border: "1.5px solid #cbd5e1", borderRadius: "12px", outline: "none", fontSize: "14px" }}
                                         />
-                                    )}
+                                    </div>
+
+                                    <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                                        <label style={{ fontSize: "12px", fontWeight: 700, color: "#475569" }}>Wellbeing Status Flag</label>
+                                        <select
+                                            value={editPatient.wellbeingStatus}
+                                            onChange={e => setEditPatient({ ...editPatient, wellbeingStatus: e.target.value })}
+                                            style={{ padding: "12px", border: "1.5px solid #cbd5e1", borderRadius: "12px", outline: "none", fontSize: "14px" }}
+                                        >
+                                            <option value="Stable">Stable Condition</option>
+                                            <option value="Under Monitoring">Under Active Monitoring</option>
+                                            <option value="Critical Warning">Critical Warning</option>
+                                            <option value="Recovering">Recovering</option>
+                                        </select>
+                                    </div>
                                 </div>
 
                                 <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                                    <label style={{ fontSize: "12px", fontWeight: 600, color: "#475569" }}>Select Assigned Nurse (From Database)</label>
-                                    <select
-                                        required
-                                        value={admissionForm.assignedNurseId}
-                                        onChange={e => {
-                                            const selected = availableNurses.find(n => n.id === e.target.value);
-                                            setAdmissionForm({
-                                                ...admissionForm,
-                                                assignedNurseId: e.target.value,
-                                                assignedNurseName: selected?.name || ""
-                                            });
-                                        }}
-                                        style={{ padding: "12px", border: "1.5px solid #cbd5e1", borderRadius: "12px", outline: "none", fontSize: "14px" }}
-                                    >
-                                        <option value="">-- Choose Available Nurse (Max 2 Patients) --</option>
-                                        {availableNurses.map(n => (
-                                            <option key={n.id} value={n.id}>
-                                                {n.capacityLabel || `Nurse ${n.name} (${n.department})`}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-
-                                <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                                    <label style={{ fontSize: "12px", fontWeight: 600, color: "#475569" }}>Hospital Ward / Unit</label>
-                                    <input 
-                                        type="text" 
-                                        required
-                                        value={admissionForm.ward} 
-                                        onChange={e => setAdmissionForm({ ...admissionForm, ward: e.target.value })}
-                                        placeholder="e.g. Ward 4B - ICU Unit"
+                                    <label style={{ fontSize: "12px", fontWeight: 700, color: "#475569" }}>Primary Clinical Diagnosis</label>
+                                    <input
+                                        type="text"
+                                        value={editPatient.diagnosis}
+                                        onChange={e => setEditPatient({ ...editPatient, diagnosis: e.target.value })}
+                                        placeholder="e.g. Chronic Hypertension & CKD Stage 3"
                                         style={{ padding: "12px", border: "1.5px solid #cbd5e1", borderRadius: "12px", outline: "none", fontSize: "14px" }}
                                     />
                                 </div>
 
+                                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px" }}>
+                                    <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                                        <label style={{ fontSize: "12px", fontWeight: 700, color: "#475569" }}>Known Allergies</label>
+                                        <input
+                                            type="text"
+                                            value={editPatient.allergies}
+                                            onChange={e => setEditPatient({ ...editPatient, allergies: e.target.value })}
+                                            placeholder="e.g. Penicillin, Peanuts"
+                                            style={{ padding: "12px", border: "1.5px solid #cbd5e1", borderRadius: "12px", outline: "none", fontSize: "14px" }}
+                                        />
+                                    </div>
+
+                                    <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                                        <label style={{ fontSize: "12px", fontWeight: 700, color: "#475569" }}>Critical Warnings / Alerts</label>
+                                        <input
+                                            type="text"
+                                            value={editPatient.warnings}
+                                            onChange={e => setEditPatient({ ...editPatient, warnings: e.target.value })}
+                                            placeholder="e.g. High Risk of Fall, Cardiac Monitor Required"
+                                            style={{ padding: "12px", border: "1.5px solid #cbd5e1", borderRadius: "12px", outline: "none", fontSize: "14px" }}
+                                        />
+                                    </div>
+                                </div>
+
                                 <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                                    <label style={{ fontSize: "12px", fontWeight: 600, color: "#475569" }}>Admission Reason & Clinical Directives</label>
-                                    <textarea 
+                                    <label style={{ fontSize: "12px", fontWeight: 700, color: "#475569" }}>Health Summary & Prognosis</label>
+                                    <textarea
                                         rows={3}
-                                        required
-                                        value={admissionForm.admissionReason} 
-                                        onChange={e => setAdmissionForm({ ...admissionForm, admissionReason: e.target.value })}
-                                        placeholder="Detail clinical rationale and instructions for the assigned nurse..."
+                                        value={editPatient.healthSummary}
+                                        onChange={e => setEditPatient({ ...editPatient, healthSummary: e.target.value })}
+                                        placeholder="Enter clinical assessment summary..."
                                         style={{ padding: "12px", border: "1.5px solid #cbd5e1", borderRadius: "12px", outline: "none", fontSize: "14px" }}
                                     />
                                 </div>
 
-                                <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px", marginTop: "12px" }}>
-                                    <button type="button" onClick={() => setShowAdmissionModal(false)} style={{ padding: "10px 18px", background: "#f1f5f9", border: "none", borderRadius: "12px", fontWeight: 600, color: "#475569", cursor: "pointer" }}>
-                                        Cancel
+                                <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                                    <label style={{ fontSize: "12px", fontWeight: 700, color: "#475569" }}>Past Medical History</label>
+                                    <textarea
+                                        rows={3}
+                                        value={editPatient.history}
+                                        onChange={e => setEditPatient({ ...editPatient, history: e.target.value })}
+                                        placeholder="Enter past surgical/medical history..."
+                                        style={{ padding: "12px", border: "1.5px solid #cbd5e1", borderRadius: "12px", outline: "none", fontSize: "14px" }}
+                                    />
+                                </div>
+
+                                <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px", marginTop: "10px" }}>
+                                    <button
+                                        type="button"
+                                        onClick={() => setSelectedPatient(null)}
+                                        style={{ padding: "12px 20px", background: "#f1f5f9", border: "none", borderRadius: "12px", fontWeight: 700, color: "#475569", cursor: "pointer" }}
+                                    >
+                                        Close
                                     </button>
-                                    <button type="submit" style={{ padding: "10px 20px", background: "#059669", border: "none", borderRadius: "12px", fontWeight: 700, color: "#ffffff", cursor: "pointer" }}>
-                                        Send Order to Nurse
+                                    <button
+                                        type="submit"
+                                        style={{ padding: "12px 24px", background: "linear-gradient(135deg, #10b981, #059669)", border: "none", borderRadius: "12px", fontWeight: 700, color: "#ffffff", cursor: "pointer", boxShadow: "0 4px 12px rgba(16,185,129,0.3)" }}
+                                    >
+                                        Save Patient Chart
                                     </button>
                                 </div>
                             </form>
-                        </div>
+                        )}
                     </div>
-                )}
+                </div>
+            )}
 
-                {/* Toast */}
-                {toast && (
-                    <div className={`dd-toast ${toast.type}`}>
-                        {toast.type === "success" && <Check size={16} />}
-                        {toast.type === "error" && <X size={16} />}
-                        {toast.type === "info" && <Activity size={16} />}
-                        {toast.message}
+            {/* Register Patient Modal */}
+            {showRegisterModal && (
+                <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(15, 23, 42, 0.6)", backdropFilter: "blur(8px)", display: "flex", justifyContent: "center", alignItems: "center", zIndex: 1000 }}>
+                    <div style={{ background: "#ffffff", borderRadius: "24px", padding: "32px", maxWidth: "520px", width: "100%", margin: "20px", boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.25)", border: "1px solid #e2e8f0" }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
+                            <h3 style={{ fontSize: "20px", fontWeight: 800, color: "#064e3b" }}>Register New Patient</h3>
+                            <button onClick={() => setShowRegisterModal(false)} style={{ background: "#f1f5f9", border: "none", width: 32, height: 32, borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "center", color: "#64748b", cursor: "pointer" }}><X size={18} /></button>
+                        </div>
+                        <form onSubmit={handleRegisterPatient} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+                            <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                                <label style={{ fontSize: "12px", fontWeight: 700, color: "#475569" }}>Patient Full Name</label>
+                                <input
+                                    type="text"
+                                    required
+                                    value={newPatient.name}
+                                    onChange={e => setNewPatient({ ...newPatient, name: e.target.value })}
+                                    placeholder="John Doe"
+                                    style={{ padding: "12px", border: "1.5px solid #cbd5e1", borderRadius: "12px", outline: "none", fontSize: "14px" }}
+                                />
+                            </div>
+                            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+                                <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                                    <label style={{ fontSize: "12px", fontWeight: 700, color: "#475569" }}>Age</label>
+                                    <input
+                                        type="number"
+                                        required
+                                        value={newPatient.age}
+                                        onChange={e => setNewPatient({ ...newPatient, age: e.target.value })}
+                                        placeholder="42"
+                                        style={{ padding: "12px", border: "1.5px solid #cbd5e1", borderRadius: "12px", outline: "none", fontSize: "14px" }}
+                                    />
+                                </div>
+                                <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                                    <label style={{ fontSize: "12px", fontWeight: 700, color: "#475569" }}>Gender</label>
+                                    <select
+                                        value={newPatient.gender}
+                                        onChange={e => setNewPatient({ ...newPatient, gender: e.target.value })}
+                                        style={{ padding: "12px", border: "1.5px solid #cbd5e1", borderRadius: "12px", outline: "none", fontSize: "14px" }}
+                                    >
+                                        <option value="Male">Male</option>
+                                        <option value="Female">Female</option>
+                                        <option value="Other">Other</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                                <label style={{ fontSize: "12px", fontWeight: 700, color: "#475569" }}>Initial Diagnosis</label>
+                                <input
+                                    type="text"
+                                    value={newPatient.diagnosis}
+                                    onChange={e => setNewPatient({ ...newPatient, diagnosis: e.target.value })}
+                                    placeholder="Hypertension / Routine Care"
+                                    style={{ padding: "12px", border: "1.5px solid #cbd5e1", borderRadius: "12px", outline: "none", fontSize: "14px" }}
+                                />
+                            </div>
+                            <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px", marginTop: "10px" }}>
+                                <button type="button" onClick={() => setShowRegisterModal(false)} style={{ padding: "12px 20px", background: "#f1f5f9", border: "none", borderRadius: "12px", fontWeight: 700, color: "#475569", cursor: "pointer" }}>
+                                    Cancel
+                                </button>
+                                <button type="submit" style={{ padding: "12px 20px", background: "linear-gradient(135deg, #10b981, #059669)", border: "none", borderRadius: "12px", fontWeight: 700, color: "#ffffff", cursor: "pointer", boxShadow: "0 4px 12px rgba(16,185,129,0.3)" }}>
+                                    Register Patient
+                                </button>
+                            </div>
+                        </form>
                     </div>
-                )}
-            </div>
-        </>
+                </div>
+            )}
+
+            {/* Toast Notification */}
+            {toast && (
+                <div style={{
+                    position: "fixed",
+                    bottom: "24px",
+                    right: "24px",
+                    background: toast.type === "error" ? "#fee2e2" : toast.type === "success" ? "#d1fae5" : "#e0f2fe",
+                    color: toast.type === "error" ? "#991b1b" : toast.type === "success" ? "#065f46" : "#0369a1",
+                    border: `1px solid ${toast.type === "error" ? "#fca5a5" : toast.type === "success" ? "#a7f3d0" : "#7dd3fc"}`,
+                    padding: "16px 24px",
+                    borderRadius: "18px",
+                    boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.1)",
+                    zIndex: 9999,
+                    fontWeight: "700",
+                    fontSize: "14px",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "12px"
+                }}>
+                    <span>{toast.message}</span>
+                    <button
+                        onClick={() => setToast(null)}
+                        style={{
+                            background: "none",
+                            border: "none",
+                            color: "inherit",
+                            cursor: "pointer",
+                            fontWeight: "800",
+                            fontSize: "16px",
+                            marginLeft: "8px"
+                        }}
+                    >
+                        ✕
+                    </button>
+                </div>
+            )}
+        </div>
     );
 }
