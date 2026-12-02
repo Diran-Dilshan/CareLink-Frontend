@@ -2747,6 +2747,9 @@ export default function PatientDashboard() {
         medicalHistory: "",
     });
     const [profileSaving, setProfileSaving] = useState(false);
+    const [profileImageFile, setProfileImageFile] = useState(null);
+    const [profileImagePreview, setProfileImagePreview] = useState(null);
+    const [removeProfileImage, setRemoveProfileImage] = useState(false);
 
     // Toast notification state
     const [toast, setToast] = useState(null);
@@ -2780,6 +2783,9 @@ export default function PatientDashboard() {
     const [medSearchQuery, setMedSearchQuery] = useState("");
     const [togglingMedKey, setTogglingMedKey] = useState(null);
     const [openMedRowMenuKey, setOpenMedRowMenuKey] = useState(null);
+    const [editingMedTimeKey, setEditingMedTimeKey] = useState(null);
+    const [customMedTimeInput, setCustomMedTimeInput] = useState("08:00");
+    const [savingCustomMedTime, setSavingCustomMedTime] = useState(false);
     const [openRecRowMenuId, setOpenRecRowMenuId] = useState(null);
     const showToast = (message, type = "info") => {
         setToast({ message, type });
@@ -3166,15 +3172,13 @@ export default function PatientDashboard() {
         return `${cleanName} — ${cleanDosage}`;
     };
 
-    // Group reminders so the same medication type appears only ONCE with all its scheduled times
+    // Group reminders strictly by medicine type so each medicine type appears ONLY ONCE per patient
     const groupedMedicationReminders = (() => {
         const map = new Map();
         const statusRank = { Active: 0, Paused: 1, Completed: 2, Cancelled: 3 };
 
         for (const rem of medicationReminders) {
-            const baseKey = normalizeMedTypeKey(rem.medicationName);
-            const bucket = rem.status === "Active" || rem.status === "Paused" ? "active" : rem.status.toLowerCase();
-            const key = `${baseKey}|${bucket}`;
+            const key = normalizeMedTypeKey(rem.medicationName);
 
             if (!map.has(key)) {
                 map.set(key, {
@@ -3196,22 +3200,28 @@ export default function PatientDashboard() {
                 if ((statusRank[rem.status] ?? 9) < (statusRank[grp.status] ?? 9)) {
                     grp.status = rem.status;
                 }
-                if (rem.startDate && (!grp.startDate || rem.startDate < grp.startDate)) grp.startDate = rem.startDate;
-                if (rem.endDate && (!grp.endDate || rem.endDate > grp.endDate)) grp.endDate = rem.endDate;
-                if (!grp.dosage && rem.dosage) grp.dosage = rem.dosage;
-                if (!grp.instructions && rem.instructions) grp.instructions = rem.instructions;
             }
         }
 
         return Array.from(map.values())
             .map((grp) => {
-                const sortedItems = [...grp.items].sort((a, b) =>
+                // Keep items from the best status tier (e.g., Active over old Completed/Cancelled duplicates)
+                const bestRank = Math.min(...grp.items.map((i) => statusRank[i.status] ?? 9));
+                const bestTierItems = grp.items.filter((i) => (statusRank[i.status] ?? 9) === bestRank);
+                // If multiple historical prescriptions exist in Completed/Cancelled tier, keep only the latest prescription/course
+                const latestPrescriptionId = [...bestTierItems]
+                    .sort((a, b) => new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0))[0]?.prescriptionId;
+                const displayItems = (bestRank >= 2 && latestPrescriptionId)
+                    ? bestTierItems.filter((i) => i.prescriptionId === latestPrescriptionId)
+                    : bestTierItems;
+
+                const sortedItems = [...displayItems].sort((a, b) =>
                     String(a.reminderTime || "").localeCompare(String(b.reminderTime || ""))
                 );
                 const scheduledTimes = [...new Set(sortedItems.map((i) => formatReminderTime12h(i.reminderTime)))];
 
-                // Merge all logs chronologically (newest first)
-                const mergedLogs = sortedItems
+                // Merge all logs chronologically (newest first) across all entries for this medicine type
+                const mergedLogs = grp.items
                     .flatMap((i) => (Array.isArray(i.ReminderLogs) ? i.ReminderLogs : []))
                     .sort((a, b) => new Date(b.sentTime || b.createdAt).getTime() - new Date(a.sentTime || a.createdAt).getTime());
 
@@ -3223,14 +3233,23 @@ export default function PatientDashboard() {
                 const primary = withSent[0] || withNext[0] || sortedItems[0];
 
                 const nextReminderAt = withNext[0]?.nextReminderAt || primary?.nextReminderAt || null;
-                const latestTakenItem = [...sortedItems]
+                const latestTakenItem = [...grp.items]
                     .filter((i) => i.lastTakenAt && i.lastTakenStatus)
                     .sort((a, b) => new Date(b.lastTakenAt) - new Date(a.lastTakenAt))[0];
+
+                const startDates = sortedItems.map((i) => i.startDate).filter(Boolean).sort();
+                const endDates = sortedItems.map((i) => i.endDate).filter(Boolean).sort();
 
                 return {
                     ...grp,
                     id: primary.id,
                     primary,
+                    medicationName: primary.medicationName || grp.medicationName,
+                    dosage: primary.dosage || grp.dosage,
+                    frequency: primary.frequency || grp.frequency,
+                    instructions: primary.instructions || grp.instructions,
+                    startDate: startDates[0] || primary.startDate || grp.startDate,
+                    endDate: endDates[endDates.length - 1] || primary.endDate || grp.endDate,
                     items: sortedItems,
                     scheduledTimes,
                     nextReminderAt,
@@ -3372,6 +3391,24 @@ export default function PatientDashboard() {
         setProfileForm((prev) => ({ ...prev, [field]: value }));
     };
 
+    const handleProfileImageSelect = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        if (!file.type.startsWith("image/")) {
+            showToast("Please select a valid image file (PNG, JPG, WEBP).", "error");
+            return;
+        }
+        if (file.size > 5 * 1024 * 1024) {
+            showToast("Profile photo must be smaller than 5 MB.", "error");
+            return;
+        }
+        setProfileImageFile(file);
+        setRemoveProfileImage(false);
+        const reader = new FileReader();
+        reader.onload = () => setProfileImagePreview(reader.result);
+        reader.readAsDataURL(file);
+    };
+
     const handleProfileSave = async (e) => {
         e.preventDefault();
         if (profileSaving) return;
@@ -3384,21 +3421,30 @@ export default function PatientDashboard() {
 
         setProfileSaving(true);
         try {
-            const parsedAge = profileForm.age === "" ? null : Number(profileForm.age);
-            const payload = {
-                name: trimmedName,
-                age: Number.isNaN(parsedAge) ? null : parsedAge,
-                gender: profileForm.gender.trim(),
-                bloodType: profileForm.bloodType.trim(),
-                phone: profileForm.phone.trim(),
-                address: profileForm.address.trim(),
-                medicalHistory: profileForm.medicalHistory.trim(),
-            };
+            const parsedAge = profileForm.age === "" ? "" : Number(profileForm.age);
+            const formData = new FormData();
+            formData.append("name", trimmedName);
+            formData.append("age", parsedAge === "" || Number.isNaN(parsedAge) ? "" : String(parsedAge));
+            formData.append("gender", profileForm.gender.trim());
+            formData.append("bloodType", profileForm.bloodType.trim());
+            formData.append("phone", profileForm.phone.trim());
+            formData.append("address", profileForm.address.trim());
+            formData.append("medicalHistory", profileForm.medicalHistory.trim());
+            if (profileImageFile) {
+                formData.append("profileImage", profileImageFile);
+            } else if (removeProfileImage) {
+                formData.append("removeProfileImage", "true");
+            }
 
-            const res = await api.put("/patients/profile", payload);
+            const res = await api.put("/patients/profile", formData, {
+                headers: { "Content-Type": "multipart/form-data" },
+            });
             if (res.data?.success) {
                 const updated = res.data.data;
                 setPatientInfo(updated);
+                setProfileImageFile(null);
+                setProfileImagePreview(null);
+                setRemoveProfileImage(false);
                 if (updated?.User) {
                     const storedUser = JSON.parse(sessionStorage.getItem("user") || localStorage.getItem("user") || "{}");
                     const mergedUser = JSON.stringify({ ...storedUser, name: updated.User.name });
@@ -4048,27 +4094,57 @@ export default function PatientDashboard() {
         hour12: true,
     });
 
-    // Toggle medication reminder group Active <-> Paused via existing PUT /medication-reminders/:id/pause
+    // Toggle medication reminder group Active <-> Paused/Completed/Cancelled via PUT /medication-reminders/:id/pause
     const handleToggleMedReminderGroup = async (remGroup) => {
         if (!remGroup || togglingMedKey) return;
         setTogglingMedKey(remGroup.key);
-        const shouldResume = remGroup.status === "Paused";
+        const shouldResume = remGroup.status !== "Active";
         const itemsToUpdate = Array.isArray(remGroup.items) && remGroup.items.length > 0 ? remGroup.items : [remGroup];
         try {
+            const targetItems = itemsToUpdate.filter((it) =>
+                shouldResume ? it.status !== "Active" : it.status === "Active"
+            );
             await Promise.all(
-                itemsToUpdate
-                    .filter((it) => it.status === (shouldResume ? "Paused" : "Active"))
-                    .map((it) => api.put(`/medication-reminders/${it.id}/pause`, { resume: shouldResume }))
+                targetItems.map((it) => api.put(`/medication-reminders/${it.id}/pause`, { resume: shouldResume }))
             );
             showToast(
-                shouldResume ? `${remGroup.medicationName} reminders resumed!` : `${remGroup.medicationName} reminders paused.`,
-                "info"
+                shouldResume
+                    ? `${remGroup.medicationName} reminders activated! SMS alerts will be sent before your dose time.`
+                    : `${remGroup.medicationName} reminders paused.`,
+                shouldResume ? "success" : "info"
             );
             await fetchPatientData();
         } catch (err) {
             showToast(err.response?.data?.message || "Failed to update medication reminder status.", "error");
         } finally {
             setTogglingMedKey(null);
+        }
+    };
+
+    // Allow patient to add/set a custom medication reminder alert at any time
+    const handleSaveCustomMedAlert = async (remGroup) => {
+        if (!remGroup || !customMedTimeInput || savingCustomMedTime) return;
+        setSavingCustomMedTime(true);
+        try {
+            await api.post("/medication-reminders", {
+                prescriptionId: remGroup.primary?.prescriptionId || null,
+                medicationName: remGroup.medicationName,
+                dosage: remGroup.dosage || "",
+                frequency: remGroup.frequency || "Custom Reminder",
+                instructions: remGroup.instructions || "",
+                reminderTime: customMedTimeInput,
+                timezone: remGroup.timezone || "Asia/Colombo",
+            });
+            showToast(
+                `Alert set for ${remGroup.medicationName} at ${formatReminderTime12h(customMedTimeInput)}. SMS reminders will be sent up to 1 hour before dose time.`,
+                "success"
+            );
+            setEditingMedTimeKey(null);
+            await fetchPatientData();
+        } catch (err) {
+            showToast(err.response?.data?.message || "Failed to set custom medication alert.", "error");
+        } finally {
+            setSavingCustomMedTime(false);
         }
     };
 
@@ -4242,7 +4318,15 @@ export default function PatientDashboard() {
                                     setShowNotificationsPopover(false);
                                 }}
                             >
-                                <span className="cl-user-initials">{patientInitials}</span>
+                                {patientInfo?.profileImageUrl ? (
+                                    <img
+                                        src={patientInfo.profileImageUrl}
+                                        alt={patientDisplayName}
+                                        style={{ width: "30px", height: "30px", borderRadius: "50%", objectFit: "cover", border: "1.5px solid #a7f3d0", flexShrink: 0 }}
+                                    />
+                                ) : (
+                                    <span className="cl-user-initials">{patientInitials}</span>
+                                )}
                                 <span>{patientDisplayName}</span>
                                 <ChevronDown size={15} style={{ color: "#64748b" }} />
                             </button>
@@ -4919,8 +5003,13 @@ export default function PatientDashboard() {
                                         address: patientInfo.address || "",
                                         medicalHistory: patientInfo.medicalHistory || "",
                                     });
+                                    setProfileImageFile(null);
+                                    setProfileImagePreview(null);
+                                    setRemoveProfileImage(false);
                                     showToast("Form reset to saved profile details.", "info");
                                 };
+
+                                const activeProfilePhotoUrl = profileImagePreview || (!removeProfileImage ? patientInfo?.profileImageUrl : null);
 
                                 return (
                                     <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
@@ -4943,11 +5032,11 @@ export default function PatientDashboard() {
                                                         position: "relative",
                                                     }}
                                                 >
-                                                    <div style={{ display: "flex", alignItems: "center", gap: "16px", position: "relative", zIndex: 1 }}>
+                                                    <div style={{ display: "flex", alignItems: "center", gap: "16px", position: "relative", zIndex: 1, flexWrap: "wrap" }}>
                                                         <div
                                                             style={{
-                                                                width: "64px",
-                                                                height: "64px",
+                                                                width: "76px",
+                                                                height: "76px",
                                                                 borderRadius: "50%",
                                                                 background: "linear-gradient(180deg, #e6f7ef 0%, #c6ecd9 100%)",
                                                                 border: "3px solid #ffffff",
@@ -4957,9 +5046,18 @@ export default function PatientDashboard() {
                                                                 justifyContent: "center",
                                                                 color: "#0b6e5b",
                                                                 flexShrink: 0,
+                                                                overflow: "hidden",
                                                             }}
                                                         >
-                                                            <UserRound size={32} />
+                                                            {activeProfilePhotoUrl ? (
+                                                                <img
+                                                                    src={activeProfilePhotoUrl}
+                                                                    alt={patientDisplayName}
+                                                                    style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                                                                />
+                                                            ) : (
+                                                                <UserRound size={34} />
+                                                            )}
                                                         </div>
                                                         <div>
                                                             <div style={{ fontSize: "21px", fontWeight: 800, color: "#0a2e28", letterSpacing: "-0.4px" }}>
@@ -4968,6 +5066,59 @@ export default function PatientDashboard() {
                                                             <div style={{ fontSize: "13px", color: "#3b655c", marginTop: "2px", fontWeight: 500 }}>
                                                                 Patient Profile
                                                             </div>
+                                                            <div style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "8px", flexWrap: "wrap" }}>
+                                                                <label
+                                                                    style={{
+                                                                        display: "inline-flex",
+                                                                        alignItems: "center",
+                                                                        gap: "6px",
+                                                                        padding: "5px 12px",
+                                                                        borderRadius: "999px",
+                                                                        background: "#0e7c66",
+                                                                        color: "#ffffff",
+                                                                        fontSize: "12px",
+                                                                        fontWeight: 700,
+                                                                        cursor: "pointer",
+                                                                        boxShadow: "0 2px 6px rgba(14, 124, 102, 0.2)",
+                                                                    }}
+                                                                >
+                                                                    <UploadCloud size={13} />
+                                                                    <span>{activeProfilePhotoUrl ? "Change Photo" : "Add Photo"}</span>
+                                                                    <input
+                                                                        type="file"
+                                                                        accept="image/*"
+                                                                        onChange={handleProfileImageSelect}
+                                                                        style={{ display: "none" }}
+                                                                    />
+                                                                </label>
+                                                                {activeProfilePhotoUrl && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => {
+                                                                            setProfileImageFile(null);
+                                                                            setProfileImagePreview(null);
+                                                                            setRemoveProfileImage(true);
+                                                                        }}
+                                                                        style={{
+                                                                            padding: "5px 11px",
+                                                                            borderRadius: "999px",
+                                                                            border: "1px solid #fecaca",
+                                                                            background: "#ffffff",
+                                                                            color: "#dc2626",
+                                                                            fontSize: "12px",
+                                                                            fontWeight: 700,
+                                                                            cursor: "pointer",
+                                                                        }}
+                                                                    >
+                                                                        Remove
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                            {(profileImageFile || removeProfileImage) && (
+                                                                <div style={{ fontSize: "11.5px", color: "#065f46", fontWeight: 600, marginTop: "5px" }}>
+                                                                    Click &quot;Save Changes&quot; below to apply your photo update.
+                                                                </div>
+                                                            )}
                                                         </div>
                                                     </div>
 
@@ -5647,7 +5798,7 @@ export default function PatientDashboard() {
 
                                                                         <button
                                                                             type="button"
-                                                                            disabled={isToggling || (!isActive && !isPaused)}
+                                                                            disabled={isToggling}
                                                                             onClick={() => handleToggleMedReminderGroup(rem)}
                                                                             style={{
                                                                                 width: "52px",
@@ -5659,10 +5810,10 @@ export default function PatientDashboard() {
                                                                                 display: "flex",
                                                                                 alignItems: "center",
                                                                                 justifyContent: isActive ? "space-between" : "flex-start",
-                                                                                cursor: (!isActive && !isPaused) ? "not-allowed" : "pointer",
+                                                                                cursor: isToggling ? "wait" : "pointer",
                                                                                 opacity: isToggling ? 0.6 : 1,
                                                                             }}
-                                                                            title={isActive ? "Pause medication reminders" : "Resume medication reminders"}
+                                                                            title={isActive ? "Pause medication reminders" : "Turn on medication reminders"}
                                                                         >
                                                                             {isActive && (
                                                                                 <span style={{ fontSize: "9.5px", fontWeight: 800, color: "#ffffff", paddingLeft: "6px" }}>On</span>
@@ -5780,9 +5931,51 @@ export default function PatientDashboard() {
 
                                                             {/* Subtle Dose Confirmation Footer Strip */}
                                                             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", flexWrap: "wrap", paddingTop: "10px", borderTop: "1px solid #f0f5f3", fontSize: "12px", color: "#64748b" }}>
-                                                                <span>
-                                                                    Daily Times: <strong style={{ color: "#0f172a" }}>{rem.scheduledTimes.join(", ")}</strong> ({rem.timezone || "Asia/Colombo"})
-                                                                </span>
+                                                                <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+                                                                    <span>
+                                                                        Daily Times: <strong style={{ color: "#0f172a" }}>{rem.scheduledTimes.join(", ")}</strong> ({rem.timezone || "Asia/Colombo"})
+                                                                    </span>
+                                                                    {editingMedTimeKey === rem.key ? (
+                                                                        <div style={{ display: "inline-flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                                                                            <input
+                                                                                type="time"
+                                                                                value={customMedTimeInput}
+                                                                                onChange={(e) => setCustomMedTimeInput(e.target.value)}
+                                                                                style={{ padding: "4px 8px", borderRadius: "8px", border: "1px solid #10b981", fontSize: "12px", fontWeight: 700, color: "#0f172a", background: "#ffffff" }}
+                                                                            />
+                                                                            <button
+                                                                                type="button"
+                                                                                disabled={savingCustomMedTime}
+                                                                                onClick={() => handleSaveCustomMedAlert(rem)}
+                                                                                style={{ padding: "4px 11px", borderRadius: "999px", border: "none", background: "#0e7c66", color: "#ffffff", fontSize: "11.5px", fontWeight: 700, cursor: savingCustomMedTime ? "wait" : "pointer" }}
+                                                                            >
+                                                                                {savingCustomMedTime ? "Saving..." : "Save Alert"}
+                                                                            </button>
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={() => setEditingMedTimeKey(null)}
+                                                                                style={{ padding: "4px 9px", borderRadius: "999px", border: "1px solid #cbd5e1", background: "#ffffff", color: "#475569", fontSize: "11.5px", fontWeight: 600, cursor: "pointer" }}
+                                                                            >
+                                                                                Cancel
+                                                                            </button>
+                                                                        </div>
+                                                                    ) : (
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => {
+                                                                                const nowPlus15 = new Date(Date.now() + 15 * 60 * 1000);
+                                                                                const hh = String(nowPlus15.getHours()).padStart(2, "0");
+                                                                                const mm = String(nowPlus15.getMinutes()).padStart(2, "0");
+                                                                                setCustomMedTimeInput(`${hh}:${mm}`);
+                                                                                setEditingMedTimeKey(rem.key);
+                                                                            }}
+                                                                            style={{ display: "inline-flex", alignItems: "center", gap: "4px", padding: "4px 10px", borderRadius: "999px", border: "1px solid #bbf7d0", background: "#f0fdf4", color: "#065f46", fontSize: "11.5px", fontWeight: 700, cursor: "pointer" }}
+                                                                        >
+                                                                            <Bell size={12} />
+                                                                            <span>Set Alert Time</span>
+                                                                        </button>
+                                                                    )}
+                                                                </div>
                                                                 <div style={{ display: "flex", gap: "8px" }}>
                                                                     <button
                                                                         type="button"
@@ -8125,147 +8318,147 @@ export default function PatientDashboard() {
                                 </button>
                             </div>
                         ) : (
-                        <form onSubmit={handleBookAppointment} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-                            <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                                <label style={{ fontSize: "12px", fontWeight: 600, color: "#059669" }}>Select Speciality / Doctor (Click a doctor card or choose below)</label>
-                                {doctorsList.length > 0 && (
-                                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(195px, 1fr))", gap: "8px", maxHeight: "176px", overflowY: "auto", padding: "4px 2px" }}>
-                                        {doctorsList.map((doc) => {
-                                            const isSelected = String(aptDoctorId) === String(doc.id);
-                                            const docDisplayName = doc.name?.startsWith("Dr.") ? doc.name : `Dr. ${doc.name}`;
+                            <form onSubmit={handleBookAppointment} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+                                <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                                    <label style={{ fontSize: "12px", fontWeight: 600, color: "#059669" }}>Select Speciality / Doctor (Click a doctor card or choose below)</label>
+                                    {doctorsList.length > 0 && (
+                                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(195px, 1fr))", gap: "8px", maxHeight: "176px", overflowY: "auto", padding: "4px 2px" }}>
+                                            {doctorsList.map((doc) => {
+                                                const isSelected = String(aptDoctorId) === String(doc.id);
+                                                const docDisplayName = doc.name?.startsWith("Dr.") ? doc.name : `Dr. ${doc.name}`;
+                                                return (
+                                                    <button
+                                                        type="button"
+                                                        key={doc.id}
+                                                        onClick={() => setAptDoctorId(doc.id)}
+                                                        style={{
+                                                            display: "flex",
+                                                            alignItems: "center",
+                                                            gap: "10px",
+                                                            padding: "9px 11px",
+                                                            borderRadius: "14px",
+                                                            border: isSelected ? "2px solid #059669" : "1px solid rgba(16,185,129,0.22)",
+                                                            background: isSelected ? "#ecfdf5" : "#f8fafc",
+                                                            cursor: "pointer",
+                                                            textAlign: "left",
+                                                            boxShadow: isSelected ? "0 4px 12px rgba(16,185,129,0.18)" : "none",
+                                                            transition: "all 0.15s ease",
+                                                        }}
+                                                    >
+                                                        <div style={{ width: "40px", height: "40px", borderRadius: "12px", background: "#10b981", color: "#ffffff", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: "15px", overflow: "hidden", flexShrink: 0, border: isSelected ? "2px solid #059669" : "1px solid rgba(16,185,129,0.2)" }}>
+                                                            {doc.profileImageUrl ? (
+                                                                <img
+                                                                    src={doc.profileImageUrl}
+                                                                    alt={docDisplayName}
+                                                                    style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                                                                />
+                                                            ) : (
+                                                                (doc.name || "D").charAt(0)
+                                                            )}
+                                                        </div>
+                                                        <div style={{ flex: 1, minWidth: 0 }}>
+                                                            <div style={{ fontSize: "12.5px", fontWeight: 800, color: "#022c22", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                                                {docDisplayName}
+                                                            </div>
+                                                            <div style={{ fontSize: "11px", fontWeight: 600, color: "#059669", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                                                {doc.specialization || "General Medicine"}
+                                                            </div>
+                                                        </div>
+                                                        {isSelected && <Check size={15} style={{ color: "#059669", flexShrink: 0 }} />}
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    )}
+                                    <select
+                                        required
+                                        value={aptDoctorId}
+                                        onChange={(e) => setAptDoctorId(e.target.value)}
+                                        style={{ padding: "12px", border: "1.5px solid rgba(16,185,129,0.2)", borderRadius: "12px", outline: "none", fontSize: "14px", color: "#022c22" }}
+                                    >
+                                        <option value="">-- Choose Attending Doctor --</option>
+                                        {doctorsList.map(doc => (
+                                            <option key={doc.id} value={doc.id}>
+                                                {doc.name?.startsWith("Dr.") ? doc.name : `Dr. ${doc.name}`} ({doc.specialization || "General Medicine"})
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                                    <label style={{ fontSize: "12px", fontWeight: 600, color: "#059669" }}>Date of Visit (Today or Future Only)</label>
+                                    <input
+                                        type="date"
+                                        required
+                                        min={todayLocalDate}
+                                        value={aptDate}
+                                        onChange={(e) => {
+                                            const picked = e.target.value;
+                                            if (picked && picked < todayLocalDate) {
+                                                showToast("Past dates cannot be selected for an appointment.", "error");
+                                                setAptDate(todayLocalDate);
+                                                return;
+                                            }
+                                            setAptDate(picked);
+                                            if (picked === todayLocalDate && aptTimeSlot && isTimeSlotPastToday(aptTimeSlot)) {
+                                                setAptTimeSlot("");
+                                            }
+                                        }}
+                                        style={{ padding: "12px", border: "1.5px solid rgba(16,185,129,0.2)", borderRadius: "12px", outline: "none", fontSize: "14px", color: "#022c22" }}
+                                    />
+                                </div>
+                                <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                                    <label style={{ fontSize: "12px", fontWeight: 600, color: "#059669" }}>Time Slot</label>
+                                    <select
+                                        required
+                                        value={aptTimeSlot}
+                                        onChange={(e) => setAptTimeSlot(e.target.value)}
+                                        style={{ padding: "12px", border: "1.5px solid rgba(16,185,129,0.2)", borderRadius: "12px", outline: "none", fontSize: "14px", color: "#022c22" }}
+                                    >
+                                        <option value="">-- Choose Time --</option>
+                                        {APPOINTMENT_TIME_SLOTS.map((slot) => {
+                                            const passed = aptDate === todayLocalDate && isTimeSlotPastToday(slot);
                                             return (
-                                                <button
-                                                    type="button"
-                                                    key={doc.id}
-                                                    onClick={() => setAptDoctorId(doc.id)}
-                                                    style={{
-                                                        display: "flex",
-                                                        alignItems: "center",
-                                                        gap: "10px",
-                                                        padding: "9px 11px",
-                                                        borderRadius: "14px",
-                                                        border: isSelected ? "2px solid #059669" : "1px solid rgba(16,185,129,0.22)",
-                                                        background: isSelected ? "#ecfdf5" : "#f8fafc",
-                                                        cursor: "pointer",
-                                                        textAlign: "left",
-                                                        boxShadow: isSelected ? "0 4px 12px rgba(16,185,129,0.18)" : "none",
-                                                        transition: "all 0.15s ease",
-                                                    }}
-                                                >
-                                                    <div style={{ width: "40px", height: "40px", borderRadius: "12px", background: "#10b981", color: "#ffffff", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: "15px", overflow: "hidden", flexShrink: 0, border: isSelected ? "2px solid #059669" : "1px solid rgba(16,185,129,0.2)" }}>
-                                                        {doc.profileImageUrl ? (
-                                                            <img
-                                                                src={doc.profileImageUrl}
-                                                                alt={docDisplayName}
-                                                                style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
-                                                            />
-                                                        ) : (
-                                                            (doc.name || "D").charAt(0)
-                                                        )}
-                                                    </div>
-                                                    <div style={{ flex: 1, minWidth: 0 }}>
-                                                        <div style={{ fontSize: "12.5px", fontWeight: 800, color: "#022c22", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                                                            {docDisplayName}
-                                                        </div>
-                                                        <div style={{ fontSize: "11px", fontWeight: 600, color: "#059669", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                                                            {doc.specialization || "General Medicine"}
-                                                        </div>
-                                                    </div>
-                                                    {isSelected && <Check size={15} style={{ color: "#059669", flexShrink: 0 }} />}
-                                                </button>
+                                                <option key={slot} value={slot} disabled={passed}>
+                                                    {passed ? `${slot} (Passed)` : slot}
+                                                </option>
                                             );
                                         })}
-                                    </div>
-                                )}
-                                <select
-                                    required
-                                    value={aptDoctorId}
-                                    onChange={(e) => setAptDoctorId(e.target.value)}
-                                    style={{ padding: "12px", border: "1.5px solid rgba(16,185,129,0.2)", borderRadius: "12px", outline: "none", fontSize: "14px", color: "#022c22" }}
-                                >
-                                    <option value="">-- Choose Attending Doctor --</option>
-                                    {doctorsList.map(doc => (
-                                        <option key={doc.id} value={doc.id}>
-                                            {doc.name?.startsWith("Dr.") ? doc.name : `Dr. ${doc.name}`} ({doc.specialization || "General Medicine"})
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-                            <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                                <label style={{ fontSize: "12px", fontWeight: 600, color: "#059669" }}>Date of Visit (Today or Future Only)</label>
-                                <input
-                                    type="date"
-                                    required
-                                    min={todayLocalDate}
-                                    value={aptDate}
-                                    onChange={(e) => {
-                                        const picked = e.target.value;
-                                        if (picked && picked < todayLocalDate) {
-                                            showToast("Past dates cannot be selected for an appointment.", "error");
-                                            setAptDate(todayLocalDate);
-                                            return;
-                                        }
-                                        setAptDate(picked);
-                                        if (picked === todayLocalDate && aptTimeSlot && isTimeSlotPastToday(aptTimeSlot)) {
-                                            setAptTimeSlot("");
-                                        }
+                                    </select>
+                                    {aptDate === todayLocalDate && APPOINTMENT_TIME_SLOTS.every(isTimeSlotPastToday) && (
+                                        <span style={{ fontSize: "11.5px", color: "#b45309", fontWeight: 600 }}>
+                                            All slots for today have passed. Please choose tomorrow or a future date.
+                                        </span>
+                                    )}
+                                </div>
+                                <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                                    <label style={{ fontSize: "12px", fontWeight: 600, color: "#059669" }}>Notes for Clinician</label>
+                                    <textarea
+                                        rows="3"
+                                        value={aptNotes}
+                                        onChange={(e) => setAptNotes(e.target.value)}
+                                        placeholder="Brief reason for consultation..."
+                                        style={{ padding: "12px", border: "1.5px solid rgba(16,185,129,0.2)", borderRadius: "12px", outline: "none", fontSize: "14px", resize: "none", color: "#022c22" }}
+                                    />
+                                </div>
+                                <button
+                                    type="submit"
+                                    disabled={aptSubmitting}
+                                    style={{
+                                        padding: "14px",
+                                        background: aptSubmitting ? "#94a3b8" : "linear-gradient(135deg, #10b981, #059669)",
+                                        border: "none",
+                                        borderRadius: "12px",
+                                        color: "#fff",
+                                        fontWeight: 700,
+                                        cursor: aptSubmitting ? "not-allowed" : "pointer",
+                                        marginTop: "10px",
+                                        transition: "all 0.2s",
+                                        boxShadow: "0 4px 12px rgba(16,185,129,0.25)"
                                     }}
-                                    style={{ padding: "12px", border: "1.5px solid rgba(16,185,129,0.2)", borderRadius: "12px", outline: "none", fontSize: "14px", color: "#022c22" }}
-                                />
-                            </div>
-                            <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                                <label style={{ fontSize: "12px", fontWeight: 600, color: "#059669" }}>Time Slot</label>
-                                <select
-                                    required
-                                    value={aptTimeSlot}
-                                    onChange={(e) => setAptTimeSlot(e.target.value)}
-                                    style={{ padding: "12px", border: "1.5px solid rgba(16,185,129,0.2)", borderRadius: "12px", outline: "none", fontSize: "14px", color: "#022c22" }}
                                 >
-                                    <option value="">-- Choose Time --</option>
-                                    {APPOINTMENT_TIME_SLOTS.map((slot) => {
-                                        const passed = aptDate === todayLocalDate && isTimeSlotPastToday(slot);
-                                        return (
-                                            <option key={slot} value={slot} disabled={passed}>
-                                                {passed ? `${slot} (Passed)` : slot}
-                                            </option>
-                                        );
-                                    })}
-                                </select>
-                                {aptDate === todayLocalDate && APPOINTMENT_TIME_SLOTS.every(isTimeSlotPastToday) && (
-                                    <span style={{ fontSize: "11.5px", color: "#b45309", fontWeight: 600 }}>
-                                        All slots for today have passed. Please choose tomorrow or a future date.
-                                    </span>
-                                )}
-                            </div>
-                            <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                                <label style={{ fontSize: "12px", fontWeight: 600, color: "#059669" }}>Notes for Clinician</label>
-                                <textarea
-                                    rows="3"
-                                    value={aptNotes}
-                                    onChange={(e) => setAptNotes(e.target.value)}
-                                    placeholder="Brief reason for consultation..."
-                                    style={{ padding: "12px", border: "1.5px solid rgba(16,185,129,0.2)", borderRadius: "12px", outline: "none", fontSize: "14px", resize: "none", color: "#022c22" }}
-                                />
-                            </div>
-                            <button
-                                type="submit"
-                                disabled={aptSubmitting}
-                                style={{
-                                    padding: "14px",
-                                    background: aptSubmitting ? "#94a3b8" : "linear-gradient(135deg, #10b981, #059669)",
-                                    border: "none",
-                                    borderRadius: "12px",
-                                    color: "#fff",
-                                    fontWeight: 700,
-                                    cursor: aptSubmitting ? "not-allowed" : "pointer",
-                                    marginTop: "10px",
-                                    transition: "all 0.2s",
-                                    boxShadow: "0 4px 12px rgba(16,185,129,0.25)"
-                                }}
-                            >
-                                {aptSubmitting ? "Confirming Appointment..." : "Confirm Appointment"}
-                            </button>
-                        </form>
+                                    {aptSubmitting ? "Confirming Appointment..." : "Confirm Appointment"}
+                                </button>
+                            </form>
                         )}
                     </div>
                 </div>

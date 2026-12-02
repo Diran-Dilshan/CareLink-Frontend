@@ -55,6 +55,7 @@ import {
     getAlertMeasurementSeverity,
     getLatestPatientVitalLog,
     getLatestVitalClassifications,
+    sortVitalClassificationsBySeverity,
 } from "../utils/alertMeasurementSeverity";
 import LatestVitalReadings from "../components/LatestVitalReadings";
 import {
@@ -66,6 +67,42 @@ import {
 } from "../utils/seenSidebarBadges";
 
 const getAlertPatientKey = (alert) => alert.patientId ? String(alert.patientId) : `unlinked:${alert.id}`;
+const STANDARD_CLINICAL_VITAL_RULES = [
+    { metric: "systolicBp", ageMin: 0, ageMax: 150, criticalLow: 85, criticalHigh: 180, highLow: 90, highHigh: 140, isApproved: true, isActive: true },
+    { metric: "diastolicBp", ageMin: 0, ageMax: 150, criticalLow: 50, criticalHigh: 120, highLow: 60, highHigh: 90, isApproved: true, isActive: true },
+    { metric: "heartRate", ageMin: 0, ageMax: 150, criticalLow: 45, criticalHigh: 130, highLow: 60, highHigh: 100, isApproved: true, isActive: true },
+    { metric: "respiratoryRate", ageMin: 0, ageMax: 150, criticalLow: 8, criticalHigh: 30, highLow: 12, highHigh: 20, isApproved: true, isActive: true },
+    { metric: "spO2", ageMin: 0, ageMax: 150, criticalLow: 90, criticalHigh: 100, highLow: 95, isApproved: true, isActive: true },
+    { metric: "temperature", ageMin: 0, ageMax: 150, criticalLow: 95.0, criticalHigh: 103.0, highLow: 97.0, highHigh: 99.5, isApproved: true, isActive: true },
+];
+const SEVERITY_RANK = { Critical: 0, Warning: 1, Normal: 2 };
+const getNurseDisplayVitalClassifications = (vitals, rules, patient) => {
+    const standardReadings = getLatestVitalClassifications(vitals, STANDARD_CLINICAL_VITAL_RULES, patient);
+    const configuredReadings = Array.isArray(rules) && rules.length > 0
+        ? getLatestVitalClassifications(vitals, rules, patient)
+        : [];
+    const configuredByKey = new Map(configuredReadings.map((r) => [r.key, r]));
+    const patientId = patient?.id ?? patient?.patientId ?? null;
+    const hasPatientSpecificMetricRule = (key) => {
+        if (!patientId || !Array.isArray(rules)) return false;
+        const metricKeys = key === "bloodPressure" ? ["systolicBp", "diastolicBp"] : [key];
+        return rules.some((rule) =>
+            rule.isApproved && rule.isActive && rule.patientId != null
+            && String(rule.patientId) === String(patientId)
+            && metricKeys.includes(rule.metric)
+        );
+    };
+
+    const merged = standardReadings.map((stdReading) => {
+        const cfgReading = configuredByKey.get(stdReading.key);
+        if (!cfgReading || !cfgReading.severity) return stdReading;
+        if (hasPatientSpecificMetricRule(stdReading.key)) return cfgReading;
+        const stdRank = SEVERITY_RANK[stdReading.severity] ?? 3;
+        const cfgRank = SEVERITY_RANK[cfgReading.severity] ?? 3;
+        return stdRank <= cfgRank ? stdReading : cfgReading;
+    });
+    return sortVitalClassificationsBySeverity(merged);
+};
 const hasAlertInterimOrders = (alert) => Boolean(
     alert.interimOrders &&
     ((Array.isArray(alert.interimOrders.medications) && alert.interimOrders.medications.length > 0) ||
@@ -749,7 +786,7 @@ export default function NurseDashboard() {
                         : "Patient vitals and clinical log recorded!",
                     triggeredCount > 0 ? "error" : "success"
                 );
-                setVitalsLogs([res.data.data, ...vitalsLogs]);
+                setVitalsLogs((prev) => [res.data.data, ...prev]);
                 setVitalsForm({
                     patientId: "",
                     admissionId: "",
@@ -762,9 +799,17 @@ export default function NurseDashboard() {
                     notes: "",
                     isEscalation: false
                 });
-                api.get("/critical-alerts").then((aRes) => {
-                    if (aRes.data?.success) setNurseCriticalAlerts(aRes.data.data || []);
-                }).catch(() => { });
+                Promise.allSettled([
+                    api.get("/nurse/vitals"),
+                    api.get("/critical-alerts"),
+                ]).then(([vResult, aResult]) => {
+                    if (vResult.status === "fulfilled" && vResult.value?.data?.success && Array.isArray(vResult.value.data.data)) {
+                        setVitalsLogs(vResult.value.data.data);
+                    }
+                    if (aResult.status === "fulfilled" && aResult.value?.data?.success) {
+                        setNurseCriticalAlerts(aResult.value.data.data || []);
+                    }
+                });
             } else {
                 showToast(res.data?.message || "Failed to log vitals.", "error");
             }
@@ -2432,7 +2477,8 @@ export default function NurseDashboard() {
                                                     required
                                                     value={vitalsForm.patientName}
                                                     onChange={e => {
-                                                        const sel = admissions.find(a => a.patientName === e.target.value);
+                                                        const sel = admissions.find(a => a.status === "Admitted" && a.patientName === e.target.value)
+                                                            || admissions.find(a => a.patientName === e.target.value);
                                                         setVitalsForm({
                                                             ...vitalsForm,
                                                             patientId: sel?.patientId || "",
@@ -2785,7 +2831,53 @@ export default function NurseDashboard() {
                                     </div>
                                 ) : (
                                     <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-                                        {groupedNurseAlerts.map((patientGroup) => (
+                                        {groupedNurseAlerts.map((patientGroup) => {
+                                            const primaryAl = patientGroup.primaryAlert;
+                                            const latestById = getNewestPatientNurseLog(patientGroup.patientId, vitalsLogs);
+                                            const latestByName = !latestById && patientGroup.patientName
+                                                ? getNewestNurseLog(...vitalsLogs.filter((log) =>
+                                                    String(log?.patientName || "").trim().toLowerCase() === String(patientGroup.patientName).trim().toLowerCase()
+                                                ))
+                                                : null;
+                                            const groupLatestVitals = getNewestNurseLog(
+                                                latestById || latestByName,
+                                                primaryAl.vitalsSnapshot,
+                                                primaryAl.NurseLog
+                                            );
+                                            const groupMeasurements = getNurseDisplayVitalClassifications(
+                                                groupLatestVitals,
+                                                nurseAlertRules,
+                                                { id: patientGroup.patientId, age: primaryAl.Patient?.age }
+                                            );
+                                            const groupAbnormalCount = groupMeasurements.filter(
+                                                (reading) => reading.severity === "Critical" || reading.severity === "Warning"
+                                            ).length;
+                                            const hasGroupCritical = groupMeasurements.some((reading) => reading.severity === "Critical")
+                                                || patientGroup.alerts.some((alert) => getNurseAlertMeasurementSeverity(alert) === "Critical");
+                                            const hasGroupWarning = groupMeasurements.some((reading) => reading.severity === "Warning")
+                                                || patientGroup.alerts.some((alert) => getNurseAlertMeasurementSeverity(alert) === "Warning");
+
+                                            const matchAlertForMetric = (metricKey) => {
+                                                const patterns = {
+                                                    bloodPressure: /\bbp\b|blood.?pressure/i,
+                                                    heartRate: /heart|pulse|\bhr\b/i,
+                                                    respiratoryRate: /respiratory|breath|\brr\b/i,
+                                                    temperature: /temp|fever/i,
+                                                    spO2: /spo2|spo[₂2]|oxygen|\bo2\b/i,
+                                                };
+                                                const pattern = patterns[metricKey];
+                                                return (pattern && patientGroup.alerts.find((a) => pattern.test(String(a.alertType || "")))) || primaryAl;
+                                            };
+
+                                            const abnormalTitleForMetric = {
+                                                bloodPressure: "Abnormal BP",
+                                                heartRate: "Abnormal Heart Rate",
+                                                respiratoryRate: "Abnormal Respiratory Rate",
+                                                temperature: "Abnormal Body Temperature",
+                                                spO2: "Abnormal SpO₂",
+                                            };
+
+                                            return (
                                             <div
                                                 key={patientGroup.groupKey}
                                                 style={{
@@ -2793,7 +2885,7 @@ export default function NurseDashboard() {
                                                     borderRadius: "16px",
                                                     background: "#ffffff",
                                                     border: "1px solid #e5ece8",
-                                                    borderLeft: `5px solid ${patientGroup.alerts.some((alert) => getNurseAlertMeasurementSeverity(alert) === "Critical") ? "#dc2626" : patientGroup.alerts.some((alert) => getNurseAlertMeasurementSeverity(alert) === "Warning") ? "#d97706" : "#10b981"}`,
+                                                    borderLeft: `5px solid ${hasGroupCritical ? "#dc2626" : hasGroupWarning ? "#d97706" : "#10b981"}`,
                                                     boxShadow: "0 2px 10px rgba(15, 23, 42, 0.04)",
                                                 }}
                                             >
@@ -2820,7 +2912,7 @@ export default function NurseDashboard() {
                                                         </div>
                                                     </div>
                                                     <span style={{ color: "#475569", fontWeight: 700, fontSize: "12px", whiteSpace: "nowrap" }}>
-                                                        {patientGroup.alerts.filter((alert) => getNurseAlertMeasurementSeverity(alert) !== "Normal").length} abnormal {patientGroup.alerts.filter((alert) => getNurseAlertMeasurementSeverity(alert) !== "Normal").length === 1 ? "finding" : "findings"} · latest readings
+                                                        {groupAbnormalCount} abnormal {groupAbnormalCount === 1 ? "finding" : "findings"} · latest readings
                                                     </span>
                                                     <ChevronDown
                                                         size={18}
@@ -2829,20 +2921,24 @@ export default function NurseDashboard() {
                                                     />
                                                 </button>
                                                 <div id={`nurse-alert-records-${patientGroup.groupKey}`} hidden={Boolean(collapsedNurseAlertGroups[patientGroup.groupKey])}>
-                                                    {patientGroup.alerts.map((al) => {
-                                                        const isPrimaryAlert = al.id === patientGroup.primaryAlert.id;
+                                                    {groupMeasurements.map((reading, readingIdx) => {
+                                                        const al = matchAlertForMetric(reading.key);
+                                                        const isPrimaryAlert = readingIdx === 0;
                                                         const isResolved = al.status === "Resolved";
                                                         const isUnderMonitoring = !isResolved && (
                                                             al.status === "Under Review" ||
                                                             al.status === "Acknowledged" ||
                                                             Boolean(al.acknowledgedBy)
                                                         );
-                                                        const measurementSeverity = getNurseAlertMeasurementSeverity(al);
+                                                        const measurementSeverity = reading.severity || "Normal";
                                                         const isCrit = measurementSeverity === "Critical";
                                                         const isNormal = measurementSeverity === "Normal";
                                                         const severityLabel = measurementSeverity;
+                                                        const latestVitalTimestamp = reading.timestamp
+                                                            || groupLatestVitals?.recordedAt
+                                                            || groupLatestVitals?.createdAt;
                                                         const observationDateTime = formatObservationDateTime(
-                                                            al.vitalsSnapshot?.recordedAt || al.createdAt || al.NurseLog?.createdAt || al.NurseLog?.loggedAt
+                                                            latestVitalTimestamp || al.vitalsSnapshot?.recordedAt || al.createdAt || al.NurseLog?.createdAt || al.NurseLog?.loggedAt
                                                         );
                                                         const hasOrdersContent = (orders) => Boolean(
                                                             orders && (
@@ -2851,11 +2947,11 @@ export default function NurseDashboard() {
                                                                 orders.etaNote
                                                             )
                                                         );
-                                                        const orderSourceAlert = hasOrdersContent(al.interimOrders)
-                                                            ? al
+                                                        const orderSourceAlert = hasOrdersContent(primaryAl.interimOrders)
+                                                            ? primaryAl
                                                             : [...patientGroup.alerts]
                                                                 .filter((a) => hasOrdersContent(a.interimOrders))
-                                                                .sort((a, b) => new Date(b.interimOrders?.issuedAt || 0) - new Date(a.interimOrders?.issuedAt || 0))[0] || al;
+                                                                .sort((a, b) => new Date(b.interimOrders?.issuedAt || 0) - new Date(a.interimOrders?.issuedAt || 0))[0] || primaryAl;
                                                         const resolvedOrders = orderSourceAlert.interimOrders || null;
                                                         const nurseVerifiedBy = resolvedOrders?.verifiedBy || al.NurseLog?.reviewedBy;
                                                         const nurseVerifiedAt = resolvedOrders?.verifiedAt || al.NurseLog?.reviewedAt;
@@ -2866,23 +2962,19 @@ export default function NurseDashboard() {
                                                         const totalChecklistCount = Array.isArray(resolvedOrders?.checklist)
                                                             ? resolvedOrders.checklist.length
                                                             : 0;
-                                                        const isExpanded = Boolean(expandedAlertIds[al.id]);
+                                                        const isExpanded = Boolean(expandedAlertIds[primaryAl.id]);
                                                         const matchedAdm = admissions.find(
                                                             (adm) => adm.status === "Admitted" && al.patientId && String(adm.patientId) === String(al.patientId)
                                                         ) || admissions.find(
                                                             (adm) => (al.admissionId && adm.id === al.admissionId) || (al.patientId && String(adm.patientId) === String(al.patientId))
                                                         );
-                                                        const latestPatientVitals = getNewestPatientNurseLog(al.patientId, vitalsLogs);
-                                                        const latestAlertReading = getLatestNurseReading(al, latestPatientVitals);
-                                                        const latestVitalTimestamp = latestPatientVitals?.recordedAt
-                                                            || latestPatientVitals?.createdAt;
-                                                        const latestVitalClassifications = getLatestVitalClassifications(
-                                                            latestPatientVitals || al.vitalsSnapshot || al.NurseLog,
-                                                            nurseAlertRules,
-                                                            { id: al.patientId, age: al.Patient?.age }
-                                                        );
+                                                        const latestPatientVitals = groupLatestVitals;
+                                                        const latestAlertReading = reading.value !== null && reading.value !== undefined && String(reading.value).trim() !== ""
+                                                            ? `${reading.displayValue}${reading.unit ? ` ${reading.unit}` : ""}`
+                                                            : null;
+                                                        const latestVitalClassifications = groupMeasurements;
                                                         const abnormalVitalFindings = latestVitalClassifications.filter(
-                                                            (reading) => reading.severity === "Critical" || reading.severity === "Warning"
+                                                            (item) => item.severity === "Critical" || item.severity === "Warning"
                                                         );
                                                         const rawAssignedDoc =
                                                             al.Doctor?.User?.name ||
@@ -2895,13 +2987,18 @@ export default function NurseDashboard() {
                                                         const assignedDoctorLabel = rawAssignedDoc
                                                             ? formatDoctorLabel(rawAssignedDoc)
                                                             : "Unassigned Doctor";
+                                                        const rowTitle = isNormal
+                                                            ? reading.label
+                                                            : (al !== primaryAl && al.alertType
+                                                                ? getAlertDisplayTitle(al.alertType, severityLabel)
+                                                                : abnormalTitleForMetric[reading.key] || reading.label);
 
                                                         return (
                                                             <div
-                                                                key={al.id}
+                                                                key={`${patientGroup.groupKey}-${reading.key}`}
                                                                 style={{
                                                                     background: "#ffffff",
-                                                                    borderBottom: al.id === patientGroup.alerts[patientGroup.alerts.length - 1]?.id ? "none" : "1px solid #e5ece8",
+                                                                    borderBottom: readingIdx === groupMeasurements.length - 1 ? "none" : "1px solid #e5ece8",
                                                                     padding: "12px 20px",
                                                                     display: "flex",
                                                                     flexDirection: "column",
@@ -2945,14 +3042,14 @@ export default function NurseDashboard() {
                                                                                 {severityLabel}
                                                                             </span>
                                                                             <div style={{ fontSize: "13.5px", fontWeight: 800, color: "#0f172a", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                                                                                {getAlertDisplayTitle(al.alertType, severityLabel)}
+                                                                                {rowTitle}
                                                                             </div>
                                                                         </div>
                                                                     </div>
 
                                                                     <div style={{ minWidth: 0 }}>
                                                                         <div style={{ fontSize: "15px", fontWeight: 800, color: isNormal ? "#047857" : isCrit ? "#dc2626" : "#d97706", lineHeight: 1.2 }}>
-                                                                            {latestAlertReading || al.recordedValue || "Value unavailable"}
+                                                                            {latestAlertReading || "Value unavailable"}
                                                                         </div>
                                                                         {(latestAlertReading || al.message) && (
                                                                             <div style={{ fontSize: "11px", color: "#64748b", marginTop: "3px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={al.message}>
@@ -3355,7 +3452,8 @@ export default function NurseDashboard() {
                                                     </div>
                                                 </div>
                                             </div>
-                                        ))}
+                                            );
+                                        })}
                                     </div>
                                 )}
                             </div>

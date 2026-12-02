@@ -57,7 +57,10 @@ const ruleForMetric = (metric, patient, rules) => {
     });
 
     return matches.find((rule) => patientId != null && rule.patientId != null
-        && String(rule.patientId) === String(patientId)) || matches[0] || null;
+        && String(rule.patientId) === String(patientId))
+        || matches[0]
+        || rules.find((rule) => rule.isApproved && rule.isActive && !rule.patientId && rule.metric === metric)
+        || null;
 };
 
 const crossesThreshold = (metric, thresholdType, value, threshold) => {
