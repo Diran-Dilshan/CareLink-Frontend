@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../services/api";
-import { Mail, Lock, Eye, EyeOff, Activity, AlertCircle, ArrowRight, HeartPulse, Shield, Users, UserRound, Stethoscope, FileText, Upload, CheckCircle2, FileCheck } from "lucide-react";
+import { Mail, Lock, Eye, EyeOff, Activity, AlertCircle, ArrowRight, HeartPulse, Shield, Users, UserRound, Stethoscope, FileText, Upload, CheckCircle2, FileCheck, Phone } from "lucide-react";
 
 const features = [
     { icon: HeartPulse, label: "Real-time health monitoring" },
@@ -13,6 +13,7 @@ export default function Login() {
     const navigate = useNavigate();
     const [isSignUp, setIsSignUp] = useState(false);
     const [name, setName] = useState("");
+    const [phone, setPhone] = useState("");
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
@@ -35,10 +36,10 @@ export default function Login() {
     const [cvFile, setCvFile] = useState(null);
     const [registerSuccessMessage, setRegisterSuccessMessage] = useState("");
 
-    // Prevent authenticated users from visiting the login screen
+    // Prevent authenticated users from visiting the login screen in the same tab
     useEffect(() => {
-        const token = localStorage.getItem("token");
-        const storedUser = localStorage.getItem("user");
+        const token = sessionStorage.getItem("token");
+        const storedUser = sessionStorage.getItem("user");
         if (token && storedUser) {
             try {
                 const user = JSON.parse(storedUser);
@@ -54,8 +55,8 @@ export default function Login() {
                     navigate("/dashboard", { replace: true });
                 }
             } catch (e) {
-                localStorage.removeItem("token");
-                localStorage.removeItem("user");
+                sessionStorage.removeItem("token");
+                sessionStorage.removeItem("user");
             }
         }
     }, [navigate]);
@@ -69,6 +70,8 @@ export default function Login() {
             const res = await api.post("/auth/login", { email, password, rememberMe });
             const data = res.data;
             if (data.success) {
+                sessionStorage.setItem("user", JSON.stringify(data.user));
+                sessionStorage.setItem("token", data.token);
                 localStorage.setItem("user", JSON.stringify(data.user));
                 localStorage.setItem("token", data.token);
 
@@ -108,6 +111,19 @@ export default function Login() {
             setError("Password must be at least 6 characters.");
             setLoading(false);
             return;
+        }
+        if (role === "patient") {
+            const cleanedPhone = phone.replace(/[\s\-()]/g, "");
+            if (!cleanedPhone) {
+                setError("Mobile number is required so you can receive prescription, reminder and appointment SMS alerts.");
+                setLoading(false);
+                return;
+            }
+            if (!/^(?:\+94|0094|94|0)?7\d{8}$/.test(cleanedPhone) && !/^\+[1-9]\d{7,14}$/.test(cleanedPhone)) {
+                setError("Please enter a valid mobile number (e.g. 0771234567 or +94771234567).");
+                setLoading(false);
+                return;
+            }
         }
         if (password !== confirmPassword) {
             setError("Passwords do not match.");
@@ -223,10 +239,12 @@ export default function Login() {
                 email,
                 password,
                 role: "patient",
-                additionalInfo: {}
+                additionalInfo: { phone: phone.trim() }
             });
             const data = res.data;
             if (data.success) {
+                sessionStorage.setItem("user", JSON.stringify(data.user));
+                sessionStorage.setItem("token", data.token);
                 localStorage.setItem("user", JSON.stringify(data.user));
                 localStorage.setItem("token", data.token);
 
@@ -837,6 +855,30 @@ export default function Login() {
                                             onFocus={() => setFocused("name")}
                                             onBlur={() => setFocused("")}
                                             required={isSignUp}
+                                        />
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Mobile Number for SMS alerts (Patient Sign Up only) */}
+                            {isSignUp && role === "patient" && (
+                                <div className="field">
+                                    <label className="field-label" htmlFor="reg-phone">Mobile Number (for SMS alerts)</label>
+                                    <div className="field-wrap">
+                                        <Phone
+                                            className={`field-icon${focused === "phone" ? " focused" : ""}`}
+                                            size={18}
+                                        />
+                                        <input
+                                            id="reg-phone"
+                                            type="tel"
+                                            className="field-input"
+                                            placeholder="e.g. 0771234567"
+                                            value={phone}
+                                            onChange={(e) => setPhone(e.target.value)}
+                                            onFocus={() => setFocused("phone")}
+                                            onBlur={() => setFocused("")}
+                                            required={isSignUp && role === "patient"}
                                         />
                                     </div>
                                 </div>

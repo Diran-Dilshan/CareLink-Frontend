@@ -158,19 +158,25 @@ export default function AdminDashboard() {
     };
 
     useEffect(() => {
-        // Redirect if not admin
-        const storedUser = localStorage.getItem("user");
+        // Redirect if not admin; lock per-tab sessionStorage so other tabs cannot overwrite it
+        const storedUser = sessionStorage.getItem("user") || localStorage.getItem("user");
+        const storedToken = sessionStorage.getItem("token") || localStorage.getItem("token");
         if (storedUser) {
             try {
                 const user = JSON.parse(storedUser);
                 if (user.role !== "admin") {
                     navigate("/login", { replace: true });
+                    return;
                 }
+                if (!sessionStorage.getItem("user")) sessionStorage.setItem("user", storedUser);
+                if (!sessionStorage.getItem("token") && storedToken) sessionStorage.setItem("token", storedToken);
             } catch (e) {
                 navigate("/login", { replace: true });
+                return;
             }
         } else {
             navigate("/login", { replace: true });
+            return;
         }
 
         fetchAdminData();
@@ -187,6 +193,8 @@ export default function AdminDashboard() {
         } catch (err) {
             console.error("Logout API call failed:", err);
         } finally {
+            sessionStorage.removeItem("token");
+            sessionStorage.removeItem("user");
             localStorage.removeItem("token");
             localStorage.removeItem("user");
             navigate("/login", { replace: true });
@@ -310,7 +318,7 @@ export default function AdminDashboard() {
         }
     };
 
-    const adminUser = JSON.parse(localStorage.getItem("user") || '{"name": "System Administrator", "email": "admin@carelink.com"}');
+    const adminUser = JSON.parse(sessionStorage.getItem("user") || localStorage.getItem("user") || '{"name": "System Administrator", "email": "admin@carelink.com"}');
 
     // Pending counts for sidebar notification badges
     const pendingDoctorsCount = useMemo(() => doctors.filter(d => d.status === "Pending").length, [doctors]);
@@ -1512,7 +1520,7 @@ export default function AdminDashboard() {
                                                         {adm.patientName}
                                                     </div>
                                                     <div style={{ fontSize: "12px", color: "#64748b", marginTop: "4px" }}>
-                                                        Ward: <strong>{adm.ward}</strong> · Admitted {new Date(adm.admittedAt).toLocaleDateString()}
+                                                        Ward: <strong>{adm.ward}</strong> · {adm.status} ({new Date(adm.admittedAt).toLocaleDateString()})
                                                     </div>
                                                 </div>
                                             ))
@@ -1552,25 +1560,37 @@ export default function AdminDashboard() {
                                     </thead>
                                     <tbody>
                                         {filteredAdmissions.length > 0 ? (
-                                            filteredAdmissions.map((adm) => (
-                                                <tr key={adm.id}>
-                                                    <td style={{ fontWeight: 800, color: "#0f172a" }}>{adm.patientName}</td>
-                                                    <td>
-                                                        <span className="badge-pill badge-role">Ward {adm.ward}</span>
-                                                    </td>
-                                                    <td style={{ fontSize: "13px", color: "#475569" }}>
-                                                        {new Date(adm.admittedAt).toLocaleString()}
-                                                    </td>
-                                                    <td style={{ color: "#64748b", fontSize: "13px" }}>
-                                                        {adm.nurseNotes || "No notes attached"}
-                                                    </td>
-                                                    <td>
-                                                        <span className="badge-pill badge-approved">
-                                                            {adm.status || "Admitted"}
-                                                        </span>
-                                                    </td>
-                                                </tr>
-                                            ))
+                                            filteredAdmissions.map((adm) => {
+                                                const rawWard = String(adm.ward || "Outpatient");
+                                                const formattedWard = /^(ward|outpatient|pending|discharged|tbd)/i.test(rawWard)
+                                                    ? rawWard
+                                                    : `Ward ${rawWard}`;
+                                                const statusBadgeClass =
+                                                    adm.status === "Admitted"
+                                                        ? "badge-approved"
+                                                        : adm.status === "Admission Ordered"
+                                                        ? "badge-pending"
+                                                        : "badge-role";
+                                                return (
+                                                    <tr key={adm.id}>
+                                                        <td style={{ fontWeight: 800, color: "#0f172a" }}>{adm.patientName}</td>
+                                                        <td>
+                                                            <span className="badge-pill badge-role">{formattedWard}</span>
+                                                        </td>
+                                                        <td style={{ fontSize: "13px", color: "#475569" }}>
+                                                            {new Date(adm.admittedAt).toLocaleString()}
+                                                        </td>
+                                                        <td style={{ color: "#64748b", fontSize: "13px" }}>
+                                                            {adm.nurseNotes || "No notes attached"}
+                                                        </td>
+                                                        <td>
+                                                            <span className={`badge-pill ${statusBadgeClass}`}>
+                                                                {adm.status || "Admitted"}
+                                                            </span>
+                                                        </td>
+                                                    </tr>
+                                                );
+                                            })
                                         ) : (
                                             <tr>
                                                 <td colSpan={5} style={{ textAlign: "center", color: "#94a3b8", padding: "32px" }}>
